@@ -70,6 +70,61 @@ enum EstadoFactura {
   ANULADA
 }
 
+enum CanalConversacionIA {
+  WHATSAPP
+  /// Canal Twilio WhatsApp (bandeja /api/whatsapp). Comparte pipeline del
+  /// asistente pero con credenciales y envío propios.
+  TWILIO
+}
+
+enum EstadoConversacionIA {
+  /// La IA atiende con normalidad.
+  IA_ACTIVA
+  /// Se pidió un operador pero nadie tomó el control todavía.
+  HUMANO_PENDIENTE
+  /// Un operador humano tiene el control; la IA no responde.
+  HUMANO_ACTIVO
+  CERRADA
+}
+
+enum EstadoEjecucionHerramientaIA {
+  EXITOSA
+  FALLIDA
+  RECHAZADA
+}
+
+enum EstadoOportunidadIA {
+  ABIERTA
+  RECORDADA
+  CONVERTIDA
+  DESCARTADA
+}
+
+enum EstadoTransferenciaIA {
+  PENDIENTE
+  ATENDIDA
+  CANCELADA
+}
+
+enum DireccionMensajeWhatsapp {
+  ENTRANTE
+  SALIENTE
+}
+
+enum EstadoMensajeWhatsapp {
+  RECIBIDO
+  ENVIADO
+  ENTREGADO
+  LEIDO
+  FALLIDO
+}
+
+enum EstadoConversacionWhatsapp {
+  ABIERTA
+  CERRADA
+  ARCHIVADA
+}
+
 enum OrigenCliente {
   MANUAL
   MARKETPLACE
@@ -120,6 +175,18 @@ model Empresa {
   pedidosMarketplace      PedidoMarketplace[]
   cuentasContables        CuentaContable[]
   asientosContables       AsientoContable[]
+  configuracionIa         ConfiguracionAsistenteIA?
+  cuentaWhatsappIa        CuentaWhatsappIA?
+  conversacionesIa        ConversacionIA[]
+  mensajesIa              MensajeIA[]
+  ejecucionesIa           EjecucionHerramientaIA[]
+  usosIa                  UsoProveedorIA[]
+  reglasAutomatizacion    ReglaAutomatizacionIA[]
+  transferenciasIa        TransferenciaHumanaIA[]
+  oportunidadesIa         OportunidadComercialIA[]
+  cuentaTwilioWhatsapp    CuentaTwilioWhatsapp?
+  conversacionesWhatsapp  ConversacionWhatsapp[]
+  mensajesWhatsapp        MensajeWhatsapp[]
   creadaEn                DateTime                 @default(now()) @map("creada_en")
   actualizadaEn           DateTime                 @updatedAt @map("actualizada_en")
 
@@ -150,6 +217,8 @@ model Usuario {
   estadosOAuthMarketplace EstadoOAuthMarketplace[]
   seguimientoPedidos      SeguimientoPedido[]
   asientosContables       AsientoContable[]
+  conversacionesIaOperador ConversacionIA[]       @relation("ConversacionOperador")
+  transferenciasIa        TransferenciaHumanaIA[]
 
   @@index([empresaId])
   @@map("usuarios")
@@ -189,6 +258,9 @@ model Cliente {
   operaciones         OperacionCliente[]
   ventas              Venta[]
   pedidosMarketplace  PedidoMarketplace[]
+  conversacionesIa    ConversacionIA[]
+  oportunidadesIa     OportunidadComercialIA[]
+  conversacionesWhatsapp ConversacionWhatsapp[]
 
   @@index([empresaId, creadaEn])
   @@index([empresaId, activo])
@@ -691,4 +763,294 @@ model Factura {
   @@unique([empresaId, numero])
   @@index([empresaId, creadaEn])
   @@map("facturas")
+}
+
+/// Configuración del asistente IA por empresa. Relación 1:1 con Empresa,
+/// igual que CuentaMercadoPago. apiKeyCifrada guarda la credencial del
+/// proveedor de IA cifrada (AES-256-GCM, nunca en texto plano).
+model ConfiguracionAsistenteIA {
+  id                       String   @id @default(uuid()) @db.Uuid
+  empresaId                String   @unique @map("empresa_id") @db.Uuid
+  empresa                  Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  activo                   Boolean  @default(false)
+  tono                     String   @default("cercano y profesional") @db.VarChar(200)
+  saludo                   String?  @db.VarChar(500)
+  mensajeFueraHorario      String?  @map("mensaje_fuera_horario") @db.VarChar(500)
+  /// JSON con la franja horaria de atención, p. ej.
+  /// {"habilitado":true,"dias":[1,2,3,4,5],"inicio":"09:00","fin":"18:00"}.
+  horarioJson              String?  @map("horario_json") @db.VarChar(2000)
+  instruccionesComerciales String?  @map("instrucciones_comerciales") @db.VarChar(2000)
+  proveedorPrincipal       String   @default("gemini") @map("proveedor_principal") @db.VarChar(30)
+  modeloPrincipal          String?  @map("modelo_principal") @db.VarChar(120)
+  proveedorFallback        String?  @map("proveedor_fallback") @db.VarChar(30)
+  modeloFallback           String?  @map("modelo_fallback") @db.VarChar(120)
+  apiKeyCifrada            String?  @map("api_key_cifrada") @db.Text
+  temperatura              Decimal  @default(0.3) @db.Decimal(3, 2)
+  maxTokens                Int      @default(1024) @map("max_tokens")
+  timeoutMs                Int      @default(30000) @map("timeout_ms")
+  maxIteracionesHerramientas Int    @default(6) @map("max_iteraciones_herramientas")
+  maxMensajesContexto      Int      @default(20) @map("max_mensajes_contexto")
+  permitirPedidos          Boolean  @default(true) @map("permitir_pedidos")
+  permitirSeguimiento      Boolean  @default(true) @map("permitir_seguimiento")
+  permitirRecomendaciones  Boolean  @default(true) @map("permitir_recomendaciones")
+  permitirCrearClientes    Boolean  @default(true) @map("permitir_crear_clientes")
+  notificarCambiosPedido   Boolean  @default(true) @map("notificar_cambios_pedido")
+  /// Plantilla aprobada de Meta para avisos fuera de la ventana de 24 h.
+  /// Vacío = solo se envían mensajes libres dentro de la ventana.
+  plantillaNotificacion    String?  @map("plantilla_notificacion") @db.VarChar(120)
+  plantillaNotificacionIdioma String? @map("plantilla_notificacion_idioma") @db.VarChar(20)
+  creadaEn                 DateTime @default(now()) @map("creada_en")
+  actualizadaEn            DateTime @updatedAt @map("actualizada_en")
+
+  @@map("configuraciones_asistente_ia")
+}
+
+/// Credenciales de WhatsApp Business Platform por empresa. Los tokens se
+/// guardan cifrados; la API nunca devuelve el secreto completo.
+model CuentaWhatsappIA {
+  id                     String    @id @default(uuid()) @db.Uuid
+  empresaId              String    @unique @map("empresa_id") @db.Uuid
+  empresa                Empresa   @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  phoneNumberId          String?   @map("phone_number_id") @db.VarChar(40)
+  wabaId                 String?   @map("waba_id") @db.VarChar(40)
+  numeroTelefono         String?   @map("numero_telefono") @db.VarChar(20)
+  accessTokenCifrado     String?   @map("access_token_cifrado") @db.Text
+  appSecretCifrado       String?   @map("app_secret_cifrado") @db.Text
+  /// Token que el administrador define para la verificación del webhook.
+  verifyToken            String?   @map("verify_token") @db.VarChar(120)
+  estado                 String    @default("NO_CONFIGURADA") @db.VarChar(30)
+  ultimoError            String?   @map("ultimo_error") @db.VarChar(500)
+  ultimoMensajeEn        DateTime? @map("ultimo_mensaje_en")
+  webhookVerificadoEn    DateTime? @map("webhook_verificado_en")
+  creadaEn               DateTime  @default(now()) @map("creada_en")
+  actualizadaEn          DateTime  @updatedAt @map("actualizada_en")
+
+  @@map("cuentas_whatsapp_ia")
+}
+
+/// Hilo de conversación entre un cliente (identificado por su teléfono) y
+/// el asistente de una empresa. Una conversación por empresa y teléfono.
+model ConversacionIA {
+  id               String               @id @default(uuid()) @db.Uuid
+  empresaId        String               @map("empresa_id") @db.Uuid
+  empresa          Empresa              @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  clienteId        String?              @map("cliente_id") @db.Uuid
+  cliente          Cliente?             @relation(fields: [clienteId], references: [id], onDelete: SetNull)
+  telefono         String               @db.VarChar(20)
+  canal            CanalConversacionIA  @default(WHATSAPP)
+  estado           EstadoConversacionIA @default(IA_ACTIVA)
+  /// Estado efímero del asistente: borrador de pedido, paso de recolección
+  /// de datos, productos vistos, etc. Nunca contiene secretos.
+  contexto         Json?
+  operadorId       String?              @map("operador_id") @db.Uuid
+  operador         Usuario?             @relation("ConversacionOperador", fields: [operadorId], references: [id], onDelete: SetNull)
+  ultimaActividadEn DateTime            @default(now()) @map("ultima_actividad_en")
+  creadaEn         DateTime             @default(now()) @map("creada_en")
+  actualizadaEn    DateTime             @updatedAt @map("actualizada_en")
+  mensajes         MensajeIA[]
+  ejecuciones      EjecucionHerramientaIA[]
+  transferencias   TransferenciaHumanaIA[]
+  oportunidades    OportunidadComercialIA[]
+
+  @@unique([empresaId, canal, telefono])
+  @@index([empresaId, estado, ultimaActividadEn])
+  @@index([clienteId])
+  @@map("conversaciones_ia")
+}
+
+/// Mensaje de una conversación. waMessageId es el identificador de Meta y
+/// garantiza idempotencia: un reintento del webhook no duplica el mensaje.
+model MensajeIA {
+  id              String         @id @default(uuid()) @db.Uuid
+  empresaId       String         @map("empresa_id") @db.Uuid
+  empresa         Empresa        @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  conversacionId  String         @map("conversacion_id") @db.Uuid
+  conversacion    ConversacionIA @relation(fields: [conversacionId], references: [id], onDelete: Cascade)
+  direccion       String         @db.VarChar(10)
+  tipo            String         @default("TEXTO") @db.VarChar(20)
+  contenido       String         @db.Text
+  waMessageId     String?        @unique @map("wa_message_id") @db.VarChar(200)
+  metadatos       Json?
+  /// null mientras el mensaje entrante espera procesamiento por el worker.
+  procesadoEn     DateTime?      @map("procesado_en")
+  errorProcesamiento String?     @map("error_procesamiento") @db.VarChar(500)
+  creadaEn        DateTime       @default(now()) @map("creada_en")
+
+  @@index([conversacionId, creadaEn])
+  @@index([empresaId, procesadoEn, creadaEn])
+  @@map("mensajes_ia")
+}
+
+/// Registro de auditoría de cada herramienta que la IA solicitó ejecutar.
+/// Permite reconstruir qué hizo el asistente y detectar abusos.
+model EjecucionHerramientaIA {
+  id             String                        @id @default(uuid()) @db.Uuid
+  empresaId      String                        @map("empresa_id") @db.Uuid
+  empresa        Empresa                       @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  conversacionId String?                       @map("conversacion_id") @db.Uuid
+  conversacion   ConversacionIA?               @relation(fields: [conversacionId], references: [id], onDelete: SetNull)
+  herramienta    String                        @db.VarChar(60)
+  parametros     Json?
+  resultado      Json?
+  estado         EstadoEjecucionHerramientaIA
+  duracionMs     Int?                          @map("duracion_ms")
+  error          String?                       @db.VarChar(500)
+  creadaEn       DateTime                      @default(now()) @map("creada_en")
+
+  @@index([empresaId, creadaEn])
+  @@index([conversacionId, creadaEn])
+  @@map("ejecuciones_herramienta_ia")
+}
+
+/// Consumo agregado por día/proveedor/modelo para controlar costos y
+/// aplicar límites de los niveles gratuitos.
+model UsoProveedorIA {
+  id              String   @id @default(uuid()) @db.Uuid
+  empresaId       String   @map("empresa_id") @db.Uuid
+  empresa         Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  proveedor       String   @db.VarChar(30)
+  modelo          String?  @db.VarChar(120)
+  tokensEntrada   Int      @default(0) @map("tokens_entrada")
+  tokensSalida    Int      @default(0) @map("tokens_salida")
+  solicitudes     Int      @default(0)
+  fecha           DateTime @db.Date
+  creadaEn        DateTime @default(now()) @map("creada_en")
+
+  @@unique([empresaId, proveedor, modelo, fecha])
+  @@index([empresaId, fecha])
+  @@map("usos_proveedor_ia")
+}
+
+/// Regla de automatización configurable por empresa: cuando ocurre un
+/// evento (p. ej. cambio de estado de pedido), evalúa condiciones y ejecuta
+/// una acción (notificar por WhatsApp, crear oportunidad comercial).
+model ReglaAutomatizacionIA {
+  id               String   @id @default(uuid()) @db.Uuid
+  empresaId        String   @map("empresa_id") @db.Uuid
+  empresa          Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  nombre           String   @db.VarChar(120)
+  evento           String   @db.VarChar(60)
+  condiciones      Json?
+  accion           Json
+  activa           Boolean  @default(true)
+  ultimaEjecucionEn DateTime? @map("ultima_ejecucion_en")
+  ejecuciones      Int      @default(0)
+  creadaEn         DateTime @default(now()) @map("creada_en")
+  actualizadaEn    DateTime @updatedAt @map("actualizada_en")
+
+  @@index([empresaId, evento, activa])
+  @@map("reglas_automatizacion_ia")
+}
+
+/// Solicitud de atención humana originada por la IA o por el cliente.
+model TransferenciaHumanaIA {
+  id             String               @id @default(uuid()) @db.Uuid
+  empresaId      String               @map("empresa_id") @db.Uuid
+  empresa        Empresa              @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  conversacionId String               @map("conversacion_id") @db.Uuid
+  conversacion   ConversacionIA       @relation(fields: [conversacionId], references: [id], onDelete: Cascade)
+  motivo         String               @db.VarChar(500)
+  estado         EstadoTransferenciaIA @default(PENDIENTE)
+  operadorId     String?              @map("operador_id") @db.Uuid
+  operador       Usuario?             @relation(fields: [operadorId], references: [id], onDelete: SetNull)
+  creadaEn       DateTime             @default(now()) @map("creada_en")
+  resueltaEn     DateTime?            @map("resuelta_en")
+
+  @@index([empresaId, estado, creadaEn])
+  @@map("transferencias_humanas_ia")
+}
+
+/// Oportunidad comercial detectada por el asistente: cliente con intención
+/// de compra que no concretó, consultó stock, etc.
+model OportunidadComercialIA {
+  id                  String             @id @default(uuid()) @db.Uuid
+  empresaId           String             @map("empresa_id") @db.Uuid
+  empresa             Empresa            @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  clienteId           String?            @map("cliente_id") @db.Uuid
+  cliente             Cliente?           @relation(fields: [clienteId], references: [id], onDelete: SetNull)
+  conversacionId      String?            @map("conversacion_id") @db.Uuid
+  conversacion        ConversacionIA?    @relation(fields: [conversacionId], references: [id], onDelete: SetNull)
+  telefono            String             @db.VarChar(20)
+  motivo              String             @db.VarChar(500)
+  estado              EstadoOportunidadIA @default(ABIERTA)
+  recordatoriosEnviados Int              @default(0) @map("recordatorios_enviados")
+  ultimaActividadEn   DateTime           @default(now()) @map("ultima_actividad_en")
+  creadaEn            DateTime           @default(now()) @map("creada_en")
+  actualizadaEn       DateTime           @updatedAt @map("actualizada_en")
+
+  @@index([empresaId, estado, ultimaActividadEn])
+  @@index([clienteId])
+  @@map("oportunidades_comerciales_ia")
+}
+
+/// Credenciales de Twilio WhatsApp por empresa. El auth token se guarda
+/// cifrado; la API nunca devuelve el secreto completo. Si una empresa no
+/// tiene cuenta configurada, el módulo usa las variables de entorno
+/// TWILIO_* como respaldo (una sola cuenta global, p. ej. el Sandbox).
+model CuentaTwilioWhatsapp {
+  id                    String    @id @default(uuid()) @db.Uuid
+  empresaId             String    @unique @map("empresa_id") @db.Uuid
+  empresa               Empresa   @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  accountSid            String    @map("account_sid") @db.VarChar(60)
+  authTokenCifrado      String    @map("auth_token_cifrado") @db.Text
+  /// Remitente en formato E.164 sin prefijo, p. ej. "whatsapp:+17372508034".
+  whatsappFrom          String    @map("whatsapp_from") @db.VarChar(40)
+  /// Código de unión del Sandbox de Twilio (visible en la consola).
+  codigoSandbox         String?   @map("codigo_sandbox") @db.VarChar(60)
+  activa                Boolean   @default(true)
+  ultimoError           String?   @map("ultimo_error") @db.VarChar(500)
+  ultimaVerificacionEn  DateTime? @map("ultima_verificacion_en")
+  creadaEn              DateTime  @default(now()) @map("creada_en")
+  actualizadaEn         DateTime  @updatedAt @map("actualizada_en")
+
+  @@map("cuentas_twilio_whatsapp")
+}
+
+/// Bandeja de entrada/salida de WhatsApp vía Twilio. Una conversación por
+/// empresa y teléfono; el cliente se vincula por telefonoNormalizado.
+model ConversacionWhatsapp {
+  id               String                    @id @default(uuid()) @db.Uuid
+  empresaId        String                    @map("empresa_id") @db.Uuid
+  empresa          Empresa                   @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  clienteId        String?                   @map("cliente_id") @db.Uuid
+  cliente          Cliente?                  @relation(fields: [clienteId], references: [id], onDelete: SetNull)
+  /// Teléfono del contacto en formato internacional con "+" (E.164).
+  telefono         String                    @db.VarChar(20)
+  ultimoMensaje    String?                   @map("ultimo_mensaje") @db.VarChar(500)
+  ultimoMensajeEn  DateTime?                 @map("ultimo_mensaje_en")
+  noLeidos         Int                       @default(0) @map("no_leidos")
+  estado           EstadoConversacionWhatsapp @default(ABIERTA)
+  mensajes         MensajeWhatsapp[]
+  creadaEn         DateTime                  @default(now()) @map("creada_en")
+  actualizadaEn    DateTime                  @updatedAt @map("actualizada_en")
+
+  @@unique([empresaId, telefono])
+  @@index([empresaId, ultimoMensajeEn])
+  @@index([clienteId])
+  @@map("conversaciones_whatsapp")
+}
+
+/// Mensaje de la bandeja WhatsApp. twilioMessageSid deduplica reintentos
+/// del webhook de Twilio; el estado sigue las actualizaciones del
+/// status callback (sent → delivered → read).
+model MensajeWhatsapp {
+  id               String                   @id @default(uuid()) @db.Uuid
+  empresaId        String                   @map("empresa_id") @db.Uuid
+  empresa          Empresa                  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  conversacionId   String                   @map("conversacion_id") @db.Uuid
+  conversacion     ConversacionWhatsapp     @relation(fields: [conversacionId], references: [id], onDelete: Cascade)
+  twilioMessageSid String?                  @map("twilio_message_sid") @db.VarChar(60)
+  direccion        DireccionMensajeWhatsapp
+  tipo             String                   @default("TEXTO") @db.VarChar(20)
+  cuerpo           String                   @db.Text
+  estado           EstadoMensajeWhatsapp    @default(RECIBIDO)
+  codigoError      String?                  @map("codigo_error") @db.VarChar(20)
+  errorMensaje     String?                  @map("error_mensaje") @db.VarChar(300)
+  mediaUrl         String?                  @map("media_url") @db.VarChar(1000)
+  creadaEn         DateTime                 @default(now()) @map("creada_en")
+  actualizadaEn    DateTime                 @updatedAt @map("actualizada_en")
+
+  @@unique([empresaId, twilioMessageSid])
+  @@index([conversacionId, creadaEn])
+  @@map("mensajes_whatsapp")
 }

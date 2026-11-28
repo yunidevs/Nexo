@@ -8,6 +8,7 @@ import { createClienteAuthOpcional } from "../middleware/auth-cliente.middleware
 import type { ClienteCuentaService } from "../modules/cuenta-cliente/cuenta-cliente.service.js";
 import type { AuthService } from "../modules/auth/auth.service.js";
 import type { MarketplaceService } from "../modules/marketplace/marketplace.service.js";
+import type { HooksMarketplace } from "../controllers/marketplace.controller.js";
 import { createRedisRateLimitStore } from "../lib/rate-limit-store.js";
 
 const authorizeMarketplaceAdmin: RequestHandler = (req, _res, next) => {
@@ -46,9 +47,10 @@ export function createMarketplaceRoutes(
     service: MarketplaceService,
     authService: AuthService,
     clienteCuentaService?: ClienteCuentaService,
+    hooks: HooksMarketplace = {},
 ) {
     const router = Router();
-    const controller = createMarketplaceController(service);
+    const controller = createMarketplaceController(service, hooks);
 
     // Límite moderado para consultas públicas de pedidos: el seguimiento
     // usa token firmado, pero igualmente se limita para evitar sondeo.

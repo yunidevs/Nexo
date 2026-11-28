@@ -302,7 +302,7 @@ export function VistaInicioMarketplace({ datos }: { datos: DatosInicioMarketplac
                     </div>
 
                     {populares.length > 0 ? (
-                        <div className="mp-cuadricula mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+                        <div className="mp-cuadricula mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
                             {populares.map((producto) => (
                                 <TarjetaProducto
                                     key={producto.id}
@@ -358,7 +358,7 @@ export function VistaInicioMarketplace({ datos }: { datos: DatosInicioMarketplac
                             </Link>
                         </div>
 
-                        <ul className="mt-7 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                        <ul className="mt-7 grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
                             {novedades.map((producto) => (
                                 <li key={producto.id}>
                                     <TarjetaProducto
@@ -409,7 +409,7 @@ export function VistaInicioMarketplace({ datos }: { datos: DatosInicioMarketplac
                             </Link>
                         </div>
 
-                        <div className="mp-cuadricula mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                        <div className="mp-cuadricula mt-8 grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
                             {tiendas.slice(0, CANTIDAD_TIENDAS).map((tienda) => (
                                 <TarjetaEmpresa
                                     key={tienda.id}

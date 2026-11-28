@@ -215,9 +215,9 @@ export const contabilizarVenta = async (
     if (
         !(await yaContabilizado(db, venta.empresaId, "VENTA", venta.id))
     ) {
-        const ventas = venta.subtotal
-            .sub(new Prisma.Decimal(venta.descuento))
-            .add(venta.costoEnvio);
+        // Ventas se acredita bruto (subtotal + envío) y el descuento va a su
+        // cuenta deudora: así el asiento balancea (CxC = Ventas − Descuentos + IVA).
+        const ventas = venta.subtotal.add(venta.costoEnvio);
         const lineas: LineaAsientoInput[] = [
             {
                 cuentaCodigo: cuentaCxC,

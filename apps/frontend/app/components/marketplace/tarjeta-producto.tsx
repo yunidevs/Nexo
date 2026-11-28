@@ -68,17 +68,17 @@ export function TarjetaProducto({
     const categoria = producto.categoria ?? "General";
 
     return (
-        <article className="group relative flex h-full flex-col overflow-hidden rounded-[18px] border border-mp-border/90 bg-mp-elevated shadow-[0_1px_2px_rgba(37,56,42,0.05)] transition-[transform,box-shadow,border-color] duration-500 ease-out hover:-translate-y-1.5 hover:border-mp-primary/20 hover:shadow-[0_32px_60px_-36px_rgba(37,56,42,0.65)]">
+        <article className="group relative flex h-full flex-col overflow-hidden rounded-[18px] border border-mp-border/90 bg-mp-elevated shadow-[0_1px_2px_rgba(37,56,42,0.05)] transition-[transform,box-shadow,border-color] duration-500 ease-out hover:-translate-y-1 hover:border-mp-primary/20 hover:shadow-[0_32px_60px_-36px_rgba(37,56,42,0.65)]">
             <Link
                 href={`/marketplace/producto/${producto.id}`}
-                className="relative block aspect-[4/5] w-full overflow-hidden bg-mp-warm"
+                className="relative block aspect-[4/3] w-full overflow-hidden bg-mp-warm"
                 aria-label={`Ver detalle de ${producto.nombre}`}
             >
                 <ImagenProducto
                     url={producto.imagenUrl}
                     alt={producto.nombre}
                     priority={prioritario}
-                    sizes="(max-width: 420px) 50vw, (max-width: 768px) 33vw, (max-width: 1280px) 25vw, 280px"
+                    sizes="(max-width: 420px) 50vw, (max-width: 768px) 33vw, (max-width: 1280px) 25vw, 220px"
                     tamanoIcono="size-10"
                     className={`object-cover transition-transform duration-700 ease-out group-hover:scale-[1.06] ${
                         disponible ? "" : "opacity-55 grayscale"
@@ -86,14 +86,14 @@ export function TarjetaProducto({
                     textoSinImagen="Sin imagen"
                 />
 
-                <span className="absolute left-3 top-3 z-10 max-w-[calc(100%_-_3.5rem)] truncate rounded-full border border-white/70 bg-mp-elevated/85 px-2.5 py-1 text-[9px] font-semibold tracking-[0.14em] text-mp-olive-ink uppercase backdrop-blur-md">
+                <span className="absolute left-3 top-3 z-10 max-w-[calc(100%_-_3.5rem)] truncate rounded-full border border-white/70 bg-mp-elevated/85 px-2 py-0.5 text-[8.5px] font-semibold tracking-[0.14em] text-mp-olive-ink uppercase backdrop-blur-md">
                     {categoria}
                 </span>
 
                 {/* Afordancia visual: toda la zona ya es un enlace al detalle. */}
                 <span
                     aria-hidden="true"
-                    className="absolute right-3 top-3 z-10 grid size-8.5 place-items-center rounded-full border border-white/70 bg-mp-elevated/85 text-mp-primary shadow-[0_6px_16px_-8px_rgba(37,56,42,0.5)] backdrop-blur-md transition-all duration-300 ease-out group-hover:bg-mp-primary group-hover:text-mp-on-accent"
+                    className="absolute right-3 top-3 z-10 grid size-7.5 place-items-center rounded-full border border-white/70 bg-mp-elevated/85 text-mp-primary shadow-[0_6px_16px_-8px_rgba(37,56,42,0.5)] backdrop-blur-md transition-all duration-300 ease-out group-hover:bg-mp-primary group-hover:text-mp-on-accent"
                 >
                     <ArrowUpRight className="size-4" strokeWidth={1.8} />
                 </span>
@@ -107,8 +107,8 @@ export function TarjetaProducto({
                 ) : null}
             </Link>
 
-            <div className="flex flex-1 flex-col px-4 pb-4 pt-3.5">
-                <p className="flex min-w-0 items-center gap-1.5 text-[9.5px] font-semibold tracking-[0.16em] text-mp-text-faint uppercase">
+            <div className="flex flex-1 flex-col px-3 pb-3 pt-2.5">
+                <p className="flex min-w-0 items-center gap-1.5 text-[9px] font-semibold tracking-[0.16em] text-mp-text-faint uppercase">
                     <Store
                         className="size-3 shrink-0 text-mp-olive"
                         strokeWidth={1.7}
@@ -119,17 +119,17 @@ export function TarjetaProducto({
 
                 <Link
                     href={`/marketplace/producto/${producto.id}`}
-                    className="mt-2 line-clamp-2 text-[14.5px] leading-[1.32] font-semibold tracking-[-0.015em] text-mp-text transition-colors duration-300 hover:text-mp-primary"
+                    className="mt-1.5 line-clamp-2 text-[13px] leading-[1.3] font-semibold tracking-[-0.015em] text-mp-text transition-colors duration-300 hover:text-mp-primary"
                 >
                     {producto.nombre}
                 </Link>
 
-                <div className="mt-auto pt-3.5">
+                <div className="mt-auto pt-3">
                     <div className="flex flex-wrap items-end justify-between gap-x-2 gap-y-1">
-                        <p className="text-[16px] leading-none font-semibold tracking-[-0.03em] text-mp-text tabular-nums sm:text-[18px]">
+                        <p className="text-[14px] leading-none font-semibold tracking-[-0.03em] text-mp-text tabular-nums sm:text-[15px]">
                             {formatearImporte(producto.precioVenta)}
                         </p>
-                        <p className="flex items-center gap-1.5 pb-0.5 text-[10.5px] font-medium text-mp-text-faint">
+                        <p className="flex items-center gap-1.5 pb-0.5 text-[10px] font-medium text-mp-text-faint">
                             <span
                                 aria-hidden="true"
                                 className={`size-1.5 rounded-full ${
@@ -151,7 +151,7 @@ export function TarjetaProducto({
                                 ? `Agregar ${producto.nombre} al carrito`
                                 : `${producto.nombre} sin existencias`
                         }
-                        className={`mt-3 inline-flex h-10 w-full items-center justify-center gap-2 rounded-full text-[12px] font-semibold transition-all duration-300 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mp-primary ${
+                        className={`mt-2.5 inline-flex h-9 w-full items-center justify-center gap-2 rounded-full text-[11.5px] font-semibold transition-all duration-300 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mp-primary ${
                             agregado
                                 ? "bg-mp-accent text-mp-primary"
                                 : disponible

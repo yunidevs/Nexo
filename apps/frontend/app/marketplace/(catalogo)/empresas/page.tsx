@@ -84,7 +84,7 @@ export default async function PaginaEmpresasMarketplace() {
                 ) : null}
 
                 {tiendas.length > 0 ? (
-                    <div className="mp-cuadricula grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <div className="mp-cuadricula mt-6 grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
                         {tiendas.map((tienda) => (
                             <TarjetaEmpresa
                                 key={tienda.id}

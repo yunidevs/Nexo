@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-    CircleUserRound,
     LayoutGrid,
     Menu,
     ShoppingBag,
@@ -112,18 +111,6 @@ export function EncabezadoMarketplace() {
                             ERP
                         </Link>
 
-                        <Link
-                            href="/auth/login"
-                            title="Acceso para empresas"
-                            aria-label="Acceso para empresas"
-                            className="grid size-9 place-items-center rounded-full text-mp-text-soft transition-colors duration-300 hover:bg-mp-primary/10 hover:text-mp-primary"
-                        >
-                            <CircleUserRound
-                                className="size-5"
-                                aria-hidden="true"
-                            />
-                        </Link>
-
                         <EnlaceCuenta />
 
                         <button
@@ -203,18 +190,11 @@ export function EncabezadoMarketplace() {
                                 Ir al panel de gestión (ERP)
                             </Link>
                             <Link
-                                href="/auth/login"
+                                href="/marketplace/ingresar"
                                 onClick={cerrarMenu}
                                 className="inline-flex items-center rounded-[10px] px-4 py-2.5 text-[13px] font-medium text-mp-text-soft transition-colors duration-300 hover:text-mp-primary"
                             >
-                                Acceso para empresas
-                            </Link>
-                            <Link
-                                href="/cuenta/ingresar"
-                                onClick={cerrarMenu}
-                                className="inline-flex items-center rounded-[10px] px-4 py-2.5 text-[13px] font-medium text-mp-text-soft transition-colors duration-300 hover:text-mp-primary"
-                            >
-                                Ingresar o crear cuenta de comprador
+                                Ingresar: cliente o empresa
                             </Link>
                         </div>
                     </nav>

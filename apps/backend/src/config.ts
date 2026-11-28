@@ -90,6 +90,28 @@ const configSchema = z.object({
         .string()
         .regex(/^[a-z]{2}(?:-[A-Za-z]{2,4})?$/, "El idioma de la plantilla no es válido.")
         .default("es"),
+    // Webhook de WhatsApp Cloud API (Nexo AI Automation). El verify token
+    // se define al suscribir el webhook en Meta; el app secret firma los
+    // eventos entrantes. Ambos son globales porque Meta configura una sola
+    // URL de webhook por aplicación.
+    WHATSAPP_WEBHOOK_VERIFY_TOKEN: z.string().default(""),
+    WHATSAPP_APP_SECRET: z.string().default(""),
+    // Twilio WhatsApp: credenciales globales de respaldo. Cada empresa puede
+    // además guardar su propia cuenta en CuentaTwilioWhatsapp (cifrada).
+    // TWILIO_WEBHOOK_URL es la URL pública exacta del webhook que se
+    // configura en la consola de Twilio; se usa para validar firmas.
+    TWILIO_ACCOUNT_SID: z.string().default(""),
+    TWILIO_AUTH_TOKEN: z.string().default(""),
+    TWILIO_WHATSAPP_FROM: z.string().default(""),
+    TWILIO_WEBHOOK_URL: z.string().url().or(z.literal("")).default(""),
+    // Proveedores de IA: claves globales de respaldo. La configuración por
+    // empresa (guardada cifrada en BD) tiene prioridad sobre estas.
+    GEMINI_API_KEY: z.string().default(""),
+    OPENROUTER_API_KEY: z.string().default(""),
+    OLLAMA_BASE_URL: z
+        .string()
+        .url()
+        .default("http://localhost:11434"),
     // Los cortes del dashboard son locales (no UTC). Se valida contra ICU
     // para rechazar zonas inexistentes al arrancar.
     DASHBOARD_TIMEZONE: z
@@ -136,6 +158,15 @@ export type AppConfig = {
     whatsappApiVersion: string;
     whatsappOtpTemplate: string;
     whatsappOtpTemplateLang: string;
+    whatsappWebhookVerifyToken: string;
+    whatsappAppSecret: string;
+    twilioAccountSid: string;
+    twilioAuthToken: string;
+    twilioWhatsappFrom: string;
+    twilioWebhookUrl: string;
+    geminiApiKey: string;
+    openrouterApiKey: string;
+    ollamaBaseUrl: string;
     dashboardTimezone: string;
 };
 
@@ -177,6 +208,19 @@ export function loadConfig(
         WHATSAPP_OTP_TEMPLATE: (env.WHATSAPP_OTP_TEMPLATE ?? "").trim(),
         WHATSAPP_OTP_TEMPLATE_LANG:
             (env.WHATSAPP_OTP_TEMPLATE_LANG ?? "es").trim(),
+        WHATSAPP_WEBHOOK_VERIFY_TOKEN: (
+            env.WHATSAPP_WEBHOOK_VERIFY_TOKEN ?? ""
+        ).trim(),
+        WHATSAPP_APP_SECRET: (env.WHATSAPP_APP_SECRET ?? "").trim(),
+        TWILIO_ACCOUNT_SID: (env.TWILIO_ACCOUNT_SID ?? "").trim(),
+        TWILIO_AUTH_TOKEN: (env.TWILIO_AUTH_TOKEN ?? "").trim(),
+        TWILIO_WHATSAPP_FROM: (env.TWILIO_WHATSAPP_FROM ?? "").trim(),
+        TWILIO_WEBHOOK_URL: (env.TWILIO_WEBHOOK_URL ?? "").trim(),
+        GEMINI_API_KEY: (env.GEMINI_API_KEY ?? "").trim(),
+        OPENROUTER_API_KEY: (env.OPENROUTER_API_KEY ?? "").trim(),
+        OLLAMA_BASE_URL: (
+            env.OLLAMA_BASE_URL ?? "http://localhost:11434"
+        ).trim(),
     };
 
     const result = configSchema.safeParse(input);
@@ -216,6 +260,16 @@ export function loadConfig(
         whatsappApiVersion: result.data.WHATSAPP_API_VERSION,
         whatsappOtpTemplate: result.data.WHATSAPP_OTP_TEMPLATE,
         whatsappOtpTemplateLang: result.data.WHATSAPP_OTP_TEMPLATE_LANG,
+        whatsappWebhookVerifyToken:
+            result.data.WHATSAPP_WEBHOOK_VERIFY_TOKEN,
+        whatsappAppSecret: result.data.WHATSAPP_APP_SECRET,
+        twilioAccountSid: result.data.TWILIO_ACCOUNT_SID,
+        twilioAuthToken: result.data.TWILIO_AUTH_TOKEN,
+        twilioWhatsappFrom: result.data.TWILIO_WHATSAPP_FROM,
+        twilioWebhookUrl: result.data.TWILIO_WEBHOOK_URL.replace(/\/+$/, ""),
+        geminiApiKey: result.data.GEMINI_API_KEY,
+        openrouterApiKey: result.data.OPENROUTER_API_KEY,
+        ollamaBaseUrl: result.data.OLLAMA_BASE_URL.replace(/\/+$/, ""),
         dashboardTimezone: result.data.DASHBOARD_TIMEZONE,
     };
 }

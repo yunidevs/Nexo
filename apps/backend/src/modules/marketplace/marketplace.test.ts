@@ -39,6 +39,15 @@ const configPrueba: AppConfig = {
     whatsappApiVersion: "v23.0",
     whatsappOtpTemplate: "",
     whatsappOtpTemplateLang: "es",
+    whatsappWebhookVerifyToken: "",
+    whatsappAppSecret: "",
+    twilioAccountSid: "",
+    twilioAuthToken: "",
+    twilioWhatsappFrom: "",
+    twilioWebhookUrl: "",
+    geminiApiKey: "",
+    openrouterApiKey: "",
+    ollamaBaseUrl: "http://localhost:11434",
     dashboardTimezone: "America/Montevideo",
 };
 

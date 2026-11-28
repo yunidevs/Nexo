@@ -282,7 +282,7 @@ export function CatalogoCliente({ datos }: { datos: DatosCatalogoCliente }) {
                         </div>
                     ) : hayResultados && resultado ? (
                         <>
-                            <div className="mp-cuadricula mt-4 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
+                            <div className="mp-cuadricula mt-4 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4 xl:grid-cols-5">
                                 {resultado.productos.map((producto, indice) => (
                                     <TarjetaProducto
                                         key={producto.id}

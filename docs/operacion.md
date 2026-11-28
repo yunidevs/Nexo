@@ -86,6 +86,11 @@ Si se requiere pub/sub o colas completas, reemplazar el cliente interno por
 
 - Migraciones: `npm run db:migrate --workspace servidor` (dev) /
   `npm run db:deploy --workspace servidor` (prod).
+- Seed de demostración: `npm run seed --workspace servidor` (también
+  `npx prisma db seed`). Crea la empresa "Mercado Demo" con productos,
+  clientes, compras, ventas (con CxC/CxP e IVA discriminado) y facturas.
+  Credenciales: `admin@demo.com` / `Demo1234!`. Es idempotente: aborta si
+  la empresa ya existe. Pensado para demos; no usar en producción.
 - La migración `20261122030000_indices_busqueda_trgm` crea índices GIN con
   `pg_trgm` para las búsquedas `ILIKE '%texto%'`. Son índices no
   administrados por Prisma (no declarables en `schema.prisma`): si

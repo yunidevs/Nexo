@@ -43,9 +43,9 @@ export function EnlaceCuenta() {
         </Link>
     ) : (
         <Link
-            href="/cuenta/ingresar"
-            title="Ingresar a tu cuenta de comprador"
-            aria-label="Ingresar a tu cuenta de comprador"
+            href="/marketplace/ingresar"
+            title="Ingresar: cliente o empresa"
+            aria-label="Ingresar: cliente o empresa"
             className="grid size-9 place-items-center rounded-full text-mp-text-soft transition-colors duration-300 hover:bg-mp-primary/10 hover:text-mp-primary"
         >
             <CircleUserRound className="size-5" aria-hidden="true" />

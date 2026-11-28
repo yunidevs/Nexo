@@ -1,0 +1,187 @@
+import twilio from "twilio";
+import {
+    DireccionMensajeWhatsapp,
+    EstadoMensajeWhatsapp,
+    type PrismaClient,
+} from "@prisma/client";
+import type { AppConfig } from "../../config.js";
+import { AppError } from "../../errors/app-error.js";
+import { cifrarSecreto, descifrarSecreto } from "../comun/cifrado.js";
+import { normalizarTelefono } from "../comun/telefono.js";
+
+/**
+ * Integración con Twilio WhatsApp (Sandbox o producción).
+ *
+ * Las credenciales pueden vivir en dos sitios:
+ * - CuentaTwilioWhatsapp (por empresa, auth token cifrado en BD).
+ * - Variables de entorno TWILIO_* como respaldo global para envíos.
+ *
+ * Los webhooks de Twilio se validan con X-Twilio-Signature usando el auth
+ * token de cada cuenta candidata: el token que valida la firma identifica
+ * además a la empresa dueña del número.
+ */
+
+export interface CredencialesTwilio {
+    accountSid: string;
+    authToken: string;
+    whatsappFrom: string;
+}
+
+export interface CuentaTwilioFila {
+    id: string;
+    empresaId: string;
+    accountSid: string;
+    authTokenCifrado: string;
+    whatsappFrom: string;
+    codigoSandbox: string | null;
+    activa: boolean;
+}
+
+const SELECT_CUENTA = {
+    id: true,
+    empresaId: true,
+    accountSid: true,
+    authTokenCifrado: true,
+    whatsappFrom: true,
+    codigoSandbox: true,
+    activa: true,
+} as const;
+
+function credencialesDesdeEnv(config: AppConfig): CredencialesTwilio | null {
+    if (
+        !config.twilioAccountSid ||
+        !config.twilioAuthToken ||
+        !config.twilioWhatsappFrom
+    ) {
+        return null;
+    }
+    return {
+        accountSid: config.twilioAccountSid,
+        authToken: config.twilioAuthToken,
+        whatsappFrom: config.twilioWhatsappFrom,
+    };
+}
+
+/**
+ * Credenciales efectivas de envío para una empresa: primero la cuenta
+ * configurada en BD; si no existe o está incompleta, las variables de
+ * entorno. Devuelve null cuando no hay forma de enviar.
+ */
+export async function resolverCredencialesTwilio(
+    prisma: PrismaClient,
+    config: AppConfig,
+    empresaId: string,
+): Promise<CredencialesTwilio | null> {
+    const cuenta = await prisma.cuentaTwilioWhatsapp.findUnique({
+        where: { empresaId },
+        select: SELECT_CUENTA,
+    });
+    if (cuenta?.activa) {
+        try {
+            return {
+                accountSid: cuenta.accountSid,
+                authToken: descifrarSecreto(
+                    cuenta.authTokenCifrado,
+                    config.jwtSecret,
+                ),
+                whatsappFrom: cuenta.whatsappFrom,
+            };
+        } catch {
+            // Token corrupto: se intenta con las credenciales de entorno.
+        }
+    }
+    return credencialesDesdeEnv(config);
+}
+
+/** Credenciales "en crudo" para validar firmas sin exponer el token. */
+export async function listarCuentasTwilioActivas(
+    prisma: PrismaClient,
+): Promise<CuentaTwilioFila[]> {
+    return prisma.cuentaTwilioWhatsapp.findMany({
+        where: { activa: true },
+        select: SELECT_CUENTA,
+    });
+}
+
+export function cifrarAuthToken(token: string, config: AppConfig): string {
+    return cifrarSecreto(token, config.jwtSecret);
+}
+
+export function crearClienteTwilio(credenciales: CredencialesTwilio) {
+    return twilio(credenciales.accountSid, credenciales.authToken);
+}
+
+/**
+ * Número en formato E.164 con "+". Acepta el formato que envía Twilio
+ * ("whatsapp:+57300123456", "+57300123456", "57300123456").
+ */
+export function normalizarTelefonoE164(crudo: string): string {
+    const limpio = crudo
+        .replace(/^whatsapp:/i, "")
+        .replace(/[\s().-]/g, "")
+        .replace(/^00/, "");
+    const digitos = normalizarTelefono(limpio);
+    return `+${digitos}`;
+}
+
+/** Versión en dígitos (sin "+") para cruzar con Cliente.telefonoNormalizado. */
+export function telefonoADigitos(e164: string): string {
+    return e164.replace(/^\+/, "");
+}
+
+export function formatearDestinoTwilio(e164: string): string {
+    return `whatsapp:${e164}`;
+}
+
+export interface MensajeTwilioEnviado {
+    sid: string;
+    estado: string;
+}
+
+/** Envía un mensaje de texto por WhatsApp vía Twilio. */
+export async function enviarMensajeTwilio(
+    credenciales: CredencialesTwilio,
+    destinoE164: string,
+    cuerpo: string,
+): Promise<MensajeTwilioEnviado> {
+    const cliente = crearClienteTwilio(credenciales);
+    const mensaje = await cliente.messages.create({
+        from: formatearDestinoTwilio(credenciales.whatsappFrom),
+        to: formatearDestinoTwilio(destinoE164),
+        body: cuerpo.slice(0, 1600),
+    });
+    return { sid: mensaje.sid, estado: mensaje.status };
+}
+
+export function mapearEstadoTwilio(
+    estado: string,
+): EstadoMensajeWhatsapp {
+    switch (estado.toLowerCase()) {
+        case "delivered":
+            return EstadoMensajeWhatsapp.ENTREGADO;
+        case "read":
+            return EstadoMensajeWhatsapp.LEIDO;
+        case "failed":
+        case "undelivered":
+            return EstadoMensajeWhatsapp.FALLIDO;
+        case "sent":
+        case "queued":
+        case "accepted":
+        case "sending":
+        case "scheduled":
+            return EstadoMensajeWhatsapp.ENVIADO;
+        default:
+            return EstadoMensajeWhatsapp.ENVIADO;
+    }
+}
+
+export const DIRECCION_ENTRANTE = DireccionMensajeWhatsapp.ENTRANTE;
+export const DIRECCION_SALIENTE = DireccionMensajeWhatsapp.SALIENTE;
+
+export function errorTwilio(
+    codigo: string,
+    mensaje: string,
+    estadoHttp = 400,
+): AppError {
+    return new AppError(codigo, mensaje, estadoHttp);
+}

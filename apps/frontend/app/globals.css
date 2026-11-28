@@ -147,7 +147,7 @@ html.light .erp-root {
   --color-mp-error: var(--mp-error);
   --color-mp-on-accent: var(--mp-on-accent);
   --font-sans: var(--font-inter);
-  --font-serif: var(--font-cormorant);
+  --font-serif: var(--font-poppins);
   --font-mono: var(--font-geist-mono);
 }
 

@@ -158,8 +158,18 @@ const validateId = (value: string | string[] | undefined) => {
     return resultado.data;
 };
 
+export interface HooksMarketplace {
+    /** Se invoca tras cambiar el estado de un pedido (notificaciones IA). */
+    onCambioEstadoPedido?: (
+        empresaId: string,
+        pedidoId: string,
+        estadoNuevo: string,
+    ) => Promise<void>;
+}
+
 export const createMarketplaceController = (
     service: MarketplaceService,
+    hooks: HooksMarketplace = {},
 ) => {
     const listarTiendas: RequestHandler = async (_req, res) => {
         res.json({
@@ -549,13 +559,28 @@ export const createMarketplaceController = (
             );
         }
         const usuario = requireIdentity(req.usuario);
+        const pedidoId = validateId(req.params.id);
         await service.actualizarEstadoPedido(
             usuario.empresaId,
-            validateId(req.params.id),
+            pedidoId,
             resultado.data.estado,
             usuario.id,
             resultado.data.observaciones,
         );
+        // Notificación saliente (Nexo AI Automation): reglas de
+        // automatización + aviso de cambio de estado por WhatsApp.
+        // Best-effort: un fallo aquí no debe romper la actualización.
+        if (hooks.onCambioEstadoPedido) {
+            try {
+                await hooks.onCambioEstadoPedido(
+                    usuario.empresaId,
+                    pedidoId,
+                    resultado.data.estado,
+                );
+            } catch {
+                // El aviso al cliente es secundario al cambio de estado.
+            }
+        }
         res.json({
             exito: true,
             datos: { id: req.params.id, estado: resultado.data.estado },
@@ -571,6 +596,17 @@ export const createMarketplaceController = (
             id,
             usuario.id,
         );
+        if (estado === "PAGO_CONFIRMADO" && hooks.onCambioEstadoPedido) {
+            try {
+                await hooks.onCambioEstadoPedido(
+                    usuario.empresaId,
+                    id,
+                    estado,
+                );
+            } catch {
+                // Best-effort: la confirmación del pago ya se registró.
+            }
+        }
         res.json({
             exito: true,
             datos: { id, estado },

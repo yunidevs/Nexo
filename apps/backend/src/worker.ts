@@ -4,6 +4,8 @@ import { Redis } from "ioredis";
 import { prisma } from "./database.js";
 import { loadConfig } from "./config.js";
 import { createMarketplaceService } from "./modules/marketplace/marketplace.service.js";
+import { createAsistenteService } from "./modules/ia/asistente.service.js";
+import { createAutomatizacionService } from "./modules/ia/automatizacion.service.js";
 import { enviarCorreoSmtp, type DatosCorreo } from "./lib/correo.js";
 import { redisPing, redisUrl } from "./lib/redis.js";
 
@@ -52,6 +54,46 @@ registrarTarea({
 
 const config = loadConfig();
 const marketplaceService = createMarketplaceService(prisma, config);
+
+// Nexo AI Automation: el worker barre los mensajes de WhatsApp pendientes
+// (el webhook solo los persiste), detecta oportunidades comerciales y
+// envía recordatorios. El procesamiento usa los mismos servicios que la
+// API para no duplicar reglas.
+const automatizacionService = createAutomatizacionService({
+    prisma,
+    config,
+    marketplace: marketplaceService,
+});
+const asistenteService = createAsistenteService({
+    prisma,
+    config,
+    marketplace: marketplaceService,
+    onEventoPedido: (evento) =>
+        automatizacionService
+            .procesarEvento({
+                empresaId: evento.empresaId,
+                tipo: evento.tipo,
+                pedidoId: evento.pedidoId,
+                datos: { detalle: evento.detalle },
+            })
+            .catch(() => {}),
+});
+
+registrarTarea({
+    nombre: "ia-mensajes-pendientes",
+    intervaloMs: 5_000,
+    ejecutar: () => asistenteService.procesarLote(10),
+});
+registrarTarea({
+    nombre: "ia-oportunidades",
+    intervaloMs: 10 * 60_000,
+    ejecutar: () => automatizacionService.revisarOportunidades(),
+});
+registrarTarea({
+    nombre: "ia-recordatorios",
+    intervaloMs: 60 * 60_000,
+    ejecutar: () => automatizacionService.enviarRecordatoriosOportunidades(),
+});
 
 // Con Redis configurado, el worker también consume la cola de correos:
 // los envíos transaccionales (recuperación de contraseña, etc.) se hacen

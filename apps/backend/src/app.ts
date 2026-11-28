@@ -77,6 +77,25 @@ import { createClienteCuentaRoutes } from "./routes/cuenta-cliente.routes.js";
 import { createContabilidadRoutes } from "./routes/contabilidad.routes.js";
 import { createCxcCxpRoutes } from "./routes/cxc-cxp.routes.js";
 import { createFacturacionRoutes } from "./routes/facturacion.routes.js";
+import { createIaRoutes } from "./routes/ia.routes.js";
+import {
+    createAsistenteService,
+    type AsistenteService,
+} from "./modules/ia/asistente.service.js";
+import {
+    createIaAdminService,
+    type IaAdminService,
+} from "./modules/ia/ia-admin.service.js";
+import {
+    createAutomatizacionService,
+    type AutomatizacionService,
+} from "./modules/ia/automatizacion.service.js";
+import { createWebhookWhatsappHandler } from "./modules/ia/whatsapp-webhook.service.js";
+import {
+    createWhatsappService,
+    type WhatsappService,
+} from "./modules/whatsapp/whatsapp.service.js";
+import { createWhatsappRoutes } from "./routes/whatsapp.routes.js";
 
 /**
  * Dependencias inyectables de la aplicación. Todas son opcionales: si no se
@@ -99,6 +118,10 @@ export interface AppDependencies {
     dashboardService?: DashboardService;
     marketplaceService?: MarketplaceService;
     clienteCuentaService?: ClienteCuentaService;
+    asistenteService?: AsistenteService;
+    iaAdminService?: IaAdminService;
+    automatizacionService?: AutomatizacionService;
+    whatsappService?: WhatsappService;
 }
 
 export const createApp = (deps: AppDependencies = {}) => {
@@ -130,6 +153,54 @@ export const createApp = (deps: AppDependencies = {}) => {
     const clienteCuentaService =
         deps.clienteCuentaService ??
         createClienteCuentaService(prisma, config.jwtSecret, config);
+    const asistenteService =
+        deps.asistenteService ??
+        createAsistenteService({
+            prisma,
+            config,
+            marketplace: marketplaceService,
+        });
+    const automatizacionService =
+        deps.automatizacionService ??
+        createAutomatizacionService({
+            prisma,
+            config,
+            marketplace: marketplaceService,
+        });
+    const iaAdminService =
+        deps.iaAdminService ??
+        createIaAdminService({
+            prisma,
+            config,
+            marketplace: marketplaceService,
+        });
+    // Bandeja WhatsApp (Twilio): los mensajes entrantes se persisten en la
+    // bandeja del operador y, si el asistente IA está activo, se encolan
+    // para respuesta automática por el mismo canal.
+    const whatsappService =
+        deps.whatsappService ??
+        createWhatsappService({
+            prisma,
+            config,
+            onMensajeEntranteIa: (mensajeId) => {
+                void asistenteService
+                    .procesarMensaje(mensajeId)
+                    .catch(() => {});
+            },
+        });
+
+    // El webhook de WhatsApp encola el procesamiento del mensaje en el
+    // asistente; el worker además barre mensajes pendientes cada pocos
+    // segundos como respaldo.
+    const webhookWhatsapp = createWebhookWhatsappHandler({
+        prisma,
+        config,
+        onMensajeNuevo: ({ mensajeId }) => {
+            void asistenteService
+                .procesarMensaje(mensajeId)
+                .catch(() => {});
+        },
+    });
 
     const app = express();
     
@@ -144,7 +215,11 @@ export const createApp = (deps: AppDependencies = {}) => {
         express.json({
             limit: "1mb",
             verify: (request, _response, body) => {
-                if (request.url?.startsWith("/api/marketplace/webhook")) {
+                const ruta = request.url ?? "";
+                if (
+                    ruta.startsWith("/api/marketplace/webhook") ||
+                    ruta.startsWith("/api/ia/webhook/whatsapp")
+                ) {
                     Object.assign(request, { rawBody: Buffer.from(body) });
                 }
             },
@@ -264,7 +339,29 @@ export const createApp = (deps: AppDependencies = {}) => {
             marketplaceService,
             authService,
             clienteCuentaService,
+            {
+                onCambioEstadoPedido: (empresaId, pedidoId, estadoNuevo) =>
+                    automatizacionService.notificarCambioEstadoPedido(
+                        empresaId,
+                        pedidoId,
+                        estadoNuevo,
+                    ),
+            },
         ),
+    );
+    app.use(
+        "/api/ia",
+        createIaRoutes(
+            config,
+            iaAdminService,
+            webhookWhatsapp,
+            automatizacionService,
+            authService,
+        ),
+    );
+    app.use(
+        "/api/whatsapp",
+        createWhatsappRoutes(config, whatsappService, authService),
     );
     app.use(
         "/api/cuenta-clientes",
