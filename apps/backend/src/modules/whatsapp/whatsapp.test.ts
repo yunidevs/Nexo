@@ -40,6 +40,8 @@ const configBase: AppConfig = {
     twilioAuthToken: "token-global",
     twilioWhatsappFrom: "whatsapp:+17372508034",
     twilioWebhookUrl: "https://demo.ngrok.io/api/whatsapp/webhook",
+    twilioNotificationTemplateSid: "",
+    twilioOtpTemplateSid: "",
     geminiApiKey: "",
     openrouterApiKey: "",
     ollamaBaseUrl: "http://localhost:11434",

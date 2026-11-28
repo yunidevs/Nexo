@@ -1,6 +1,11 @@
 import { z } from "zod";
 import type { AppConfig } from "../../config.js";
 import { AppError } from "../../errors/app-error.js";
+import {
+    credencialesTwilioDesdeEnv,
+    enviarMensajeTwilio,
+    enviarMensajeTwilioTemplate,
+} from "../whatsapp/twilio.js";
 
 const respuestaMensajeSchema = z.object({
     messages: z
@@ -18,7 +23,10 @@ export interface WhatsappService {
 }
 
 export function whatsappConfigurado(config: AppConfig): boolean {
-    return Boolean(config.whatsappAccessToken && config.whatsappPhoneNumberId);
+    return (
+        Boolean(config.whatsappAccessToken && config.whatsappPhoneNumberId) ||
+        credencialesTwilioDesdeEnv(config) !== null
+    );
 }
 
 export function requireWhatsappConfig(
@@ -156,6 +164,35 @@ export function createWhatsappService(
         configurado: whatsappConfigurado(config),
 
         async enviarCodigoVerificacion(destino, codigo) {
+            const textoCodigo = `Tu código de verificación para continuar con la compra es: ${codigo}. Vence en 10 minutos.`;
+            // Fallback a Twilio cuando Meta Cloud API no está configurada:
+            // el OTP es un endpoint público por teléfono, así que solo se
+            // usan las credenciales globales TWILIO_* del entorno.
+            if (!config.whatsappAccessToken || !config.whatsappPhoneNumberId) {
+                const twilio = credencialesTwilioDesdeEnv(config);
+                if (!twilio) {
+                    requireWhatsappConfig(config);
+                }
+                const digitos = destino.replace(/\D/g, "");
+                const e164 = `+${digitos}`;
+                // Twilio exige plantilla de contenido para el OTP fuera de
+                // sesión; si está configurada se usa {{1}} = código.
+                if (config.twilioOtpTemplateSid) {
+                    await enviarMensajeTwilioTemplate(
+                        twilio!,
+                        e164,
+                        config.twilioOtpTemplateSid,
+                        [codigo],
+                    );
+                } else {
+                    await enviarMensajeTwilio(
+                        twilio!,
+                        e164,
+                        textoCodigo,
+                    );
+                }
+                return;
+            }
             requireWhatsappConfig(config);
             if (config.whatsappOtpTemplate) {
                 // Meta solo permite mensajes iniciados por la empresa fuera de
@@ -193,7 +230,7 @@ export function createWhatsappService(
                     type: "text",
                     text: {
                         preview_url: false,
-                        body: `Tu código de verificación para continuar con la compra es: ${codigo}. Vence en 10 minutos.`,
+                        body: textoCodigo,
                     },
                 },
                 "enviar el código de verificación",

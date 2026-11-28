@@ -17,6 +17,14 @@ Express 5 + TypeScript (ESM) + Prisma 6 + PostgreSQL. Tests: `npm test`
   exactamente con la URL pública configurada en Twilio (usar túnel HTTPS en
   local, p. ej. ngrok).
 - Endpoints privados: `/api/whatsapp/conversaciones*`, `/api/whatsapp/cuenta*`.
+- Envíos: texto libre solo dentro de la ventana de sesión de 24 h. Los
+  mensajes iniciados por la empresa (OTP de verificación, notificaciones de
+  pedido en `notificaciones.ts`) requieren Content Templates aprobados en
+  Twilio: configurar `TWILIO_OTP_TEMPLATE_SID` y
+  `TWILIO_NOTIFICATION_TEMPLATE_SID` en `.env` (ver `.env.example`). Sin
+  ellos Twilio responde 21654 "ContentSid Required".
+- Normalización: teléfonos uruguayos con 0 inicial (`095…`) se corrigen a
+  `+59895…` antes de enviar (`normalizarTelefonoE164` en `twilio.ts`).
 
 ## Nexo AI Automation — `src/modules/ia/`
 

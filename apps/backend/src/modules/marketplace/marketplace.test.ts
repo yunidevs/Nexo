@@ -44,6 +44,8 @@ const configPrueba: AppConfig = {
     twilioAccountSid: "",
     twilioAuthToken: "",
     twilioWhatsappFrom: "",
+    twilioNotificationTemplateSid: "",
+    twilioOtpTemplateSid: "",
     twilioWebhookUrl: "",
     geminiApiKey: "",
     openrouterApiKey: "",

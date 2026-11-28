@@ -86,6 +86,11 @@ function urlWebhookFirmada(
     const proto =
         (req.headers["x-forwarded-proto"] as string | undefined)?.split(",")[0] ??
         req.protocol;
+    const host =
+        (req.headers["x-forwarded-host"] as string | undefined)?.split(",")[0] ??
+        req.get("host") ??
+        "localhost";
+    urls.add(`${proto}://${host}${ruta}`);
     urls.add(`${proto}://${req.get("host") ?? "localhost"}${ruta}`);
     return [...urls];
 }

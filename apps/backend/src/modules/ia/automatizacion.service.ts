@@ -12,6 +12,7 @@ import {
     enviarTextoWhatsapp,
     type CredencialesWhatsappIa,
 } from "./whatsapp-cloud.service.js";
+import { enviarNotificacionWhatsapp } from "../whatsapp/notificaciones.js";
 
 /**
  * Motor de automatizaciones: evalúa ReglaAutomatizacionIA activas cuando
@@ -197,32 +198,63 @@ export function createAutomatizacionService(deps: DependenciasAutomatizacion) {
             try {
                 switch (accion.tipo) {
                     case "ENVIAR_WHATSAPP": {
-                        if (!credenciales || !evento.telefono || !accion.texto) break;
-                        await enviarTextoWhatsapp(
-                            config,
-                            credenciales,
-                            evento.telefono,
-                            renderizarTexto(accion.texto, evento, {}),
-                            fetcher,
+                        if (!evento.telefono || !accion.texto) break;
+                        const texto = renderizarTexto(
+                            accion.texto,
+                            evento,
+                            {},
                         );
+                        if (credenciales) {
+                            await enviarTextoWhatsapp(
+                                config,
+                                credenciales,
+                                evento.telefono,
+                                texto,
+                                fetcher,
+                            );
+                        } else {
+                            // Sin Cloud API: fallback a Twilio (cuenta de la
+                            // empresa o credenciales globales del entorno).
+                            await enviarNotificacionWhatsapp(
+                                { prisma, config, fetcher },
+                                {
+                                    empresaId,
+                                    telefono: evento.telefono,
+                                    texto,
+                                },
+                            );
+                        }
                         break;
                     }
                     case "ENVIAR_PLANTILLA": {
-                        if (
-                            !credenciales ||
-                            !evento.telefono ||
-                            !accion.plantilla
-                        )
-                            break;
-                        await enviarPlantillaWhatsapp(
-                            config,
-                            credenciales,
-                            evento.telefono,
-                            accion.plantilla,
-                            accion.idioma ?? "es",
-                            [renderizarTexto(accion.texto ?? "", evento, {})],
-                            fetcher,
+                        if (!evento.telefono || !accion.plantilla) break;
+                        const texto = renderizarTexto(
+                            accion.texto ?? "",
+                            evento,
+                            {},
                         );
+                        if (credenciales) {
+                            await enviarPlantillaWhatsapp(
+                                config,
+                                credenciales,
+                                evento.telefono,
+                                accion.plantilla,
+                                accion.idioma ?? "es",
+                                [texto],
+                                fetcher,
+                            );
+                        } else {
+                            // Twilio no usa plantillas de Meta: se envía el
+                            // texto renderizado dentro de la ventana de 24 h.
+                            await enviarNotificacionWhatsapp(
+                                { prisma, config, fetcher },
+                                {
+                                    empresaId,
+                                    telefono: evento.telefono,
+                                    texto: texto || accion.plantilla,
+                                },
+                            );
+                        }
                         break;
                     }
                     case "CREAR_OPORTUNIDAD": {
@@ -364,9 +396,9 @@ export function createAutomatizacionService(deps: DependenciasAutomatizacion) {
         const resumen = `Tu pedido #${pedido.id.slice(0, 8)} (${items}) está ${etiqueta}. Total: $${pedido.total}.`;
 
         const credenciales = await cargarCredencialesWhatsappIa(deps, empresaId);
-        if (!credenciales) return;
 
-        // Primero las reglas configuradas por la empresa.
+        // Primero las reglas configuradas por la empresa (cada acción
+        // resuelve su propio canal: Cloud API o Twilio).
         await procesarEvento({
             empresaId,
             tipo: "PEDIDO_CAMBIO_ESTADO",
@@ -389,20 +421,25 @@ export function createAutomatizacionService(deps: DependenciasAutomatizacion) {
                 plantillaNotificacionIdioma: true,
             },
         });
-        if (!configIa?.notificarCambiosPedido) return;
+        // La notificación está activa por defecto; solo se omite si la
+        // empresa la desactivó explícitamente en la configuración IA.
+        if (configIa && !configIa.notificarCambiosPedido) return;
 
         const dentroDeVentana =
             Date.now() - pedido.creadaEn.getTime() < 24 * 60 * 60 * 1000;
         try {
             if (dentroDeVentana) {
-                await enviarTextoWhatsapp(
-                    config,
-                    credenciales,
-                    pedido.telefonoComprador,
-                    resumen,
-                    fetcher,
+                // Texto libre dentro de la ventana de 24 h: prefiere Cloud
+                // API de la empresa y cae a Twilio si no está configurada.
+                await enviarNotificacionWhatsapp(
+                    { prisma, config, fetcher },
+                    {
+                        empresaId,
+                        telefono: pedido.telefonoComprador,
+                        texto: resumen,
+                    },
                 );
-            } else if (configIa.plantillaNotificacion) {
+            } else if (configIa?.plantillaNotificacion && credenciales) {
                 await enviarPlantillaWhatsapp(
                     config,
                     credenciales,
@@ -517,15 +554,28 @@ export function createAutomatizacionService(deps: DependenciasAutomatizacion) {
                 deps,
                 oportunidad.empresaId,
             );
-            if (!credenciales) continue;
             try {
-                await enviarTextoWhatsapp(
-                    config,
-                    credenciales,
-                    oportunidad.telefono,
-                    "Hola, seguimos pendientes de tu consulta anterior. ¿Te gustaría que retomemos tu pedido? Responde a este mensaje y te ayudo.",
-                    fetcher,
-                );
+                const textoRecordatorio =
+                    "Hola, seguimos pendientes de tu consulta anterior. ¿Te gustaría que retomemos tu pedido? Responde a este mensaje y te ayudo.";
+                if (credenciales) {
+                    await enviarTextoWhatsapp(
+                        config,
+                        credenciales,
+                        oportunidad.telefono,
+                        textoRecordatorio,
+                        fetcher,
+                    );
+                } else {
+                    const envio = await enviarNotificacionWhatsapp(
+                        { prisma, config, fetcher },
+                        {
+                            empresaId: oportunidad.empresaId,
+                            telefono: oportunidad.telefono,
+                            texto: textoRecordatorio,
+                        },
+                    );
+                    if (!envio) continue;
+                }
                 await prisma.oportunidadComercialIA.update({
                     where: { id: oportunidad.id },
                     data: {

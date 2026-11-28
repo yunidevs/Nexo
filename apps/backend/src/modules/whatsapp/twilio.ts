@@ -47,7 +47,9 @@ const SELECT_CUENTA = {
     activa: true,
 } as const;
 
-function credencialesDesdeEnv(config: AppConfig): CredencialesTwilio | null {
+export function credencialesTwilioDesdeEnv(
+    config: AppConfig,
+): CredencialesTwilio | null {
     if (
         !config.twilioAccountSid ||
         !config.twilioAuthToken ||
@@ -90,7 +92,7 @@ export async function resolverCredencialesTwilio(
             // Token corrupto: se intenta con las credenciales de entorno.
         }
     }
-    return credencialesDesdeEnv(config);
+    return credencialesTwilioDesdeEnv(config);
 }
 
 /** Credenciales "en crudo" para validar firmas sin exponer el token. */
@@ -138,7 +140,11 @@ export interface MensajeTwilioEnviado {
     estado: string;
 }
 
-/** Envía un mensaje de texto por WhatsApp vía Twilio. */
+/**
+ * Mensaje de texto libre. Solo funciona dentro de la "ventana de sesión"
+ * de 24 h tras un mensaje del cliente; fuera de ella Twilio exige una
+ * plantilla de contenido (ContentSid) y responde 21654.
+ */
 export async function enviarMensajeTwilio(
     credenciales: CredencialesTwilio,
     destinoE164: string,
@@ -149,6 +155,29 @@ export async function enviarMensajeTwilio(
         from: formatearDestinoTwilio(credenciales.whatsappFrom),
         to: formatearDestinoTwilio(destinoE164),
         body: cuerpo.slice(0, 1600),
+    });
+    return { sid: mensaje.sid, estado: mensaje.status };
+}
+
+/**
+ * Mensaje con plantilla de contenido de Twilio (ContentSid HX…). Necesaria
+ * para mensajes iniciados por la empresa fuera de la ventana de 24 h.
+ * `variables` rellena los huecos {{1}}, {{2}}… del cuerpo aprobado.
+ */
+export async function enviarMensajeTwilioTemplate(
+    credenciales: CredencialesTwilio,
+    destinoE164: string,
+    contentSid: string,
+    variables: string[] = [],
+): Promise<MensajeTwilioEnviado> {
+    const cliente = crearClienteTwilio(credenciales);
+    const mensaje = await cliente.messages.create({
+        from: formatearDestinoTwilio(credenciales.whatsappFrom),
+        to: formatearDestinoTwilio(destinoE164),
+        contentSid,
+        ...(variables.length > 0
+            ? { contentVariables: JSON.stringify(variables) }
+            : {}),
     });
     return { sid: mensaje.sid, estado: mensaje.status };
 }

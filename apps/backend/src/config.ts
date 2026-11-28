@@ -104,6 +104,11 @@ const configSchema = z.object({
     TWILIO_AUTH_TOKEN: z.string().default(""),
     TWILIO_WHATSAPP_FROM: z.string().default(""),
     TWILIO_WEBHOOK_URL: z.string().url().or(z.literal("")).default(""),
+    // ContentSid (HX…) de plantillas de contenido aprobadas en Twilio.
+    // Twilio exige plantilla para mensajes iniciados por la empresa fuera
+    // de la ventana de 24 h; sin ellas solo funcionan respuestas en sesión.
+    TWILIO_NOTIFICATION_TEMPLATE_SID: z.string().default(""),
+    TWILIO_OTP_TEMPLATE_SID: z.string().default(""),
     // Proveedores de IA: claves globales de respaldo. La configuración por
     // empresa (guardada cifrada en BD) tiene prioridad sobre estas.
     GEMINI_API_KEY: z.string().default(""),
@@ -164,6 +169,8 @@ export type AppConfig = {
     twilioAuthToken: string;
     twilioWhatsappFrom: string;
     twilioWebhookUrl: string;
+    twilioNotificationTemplateSid: string;
+    twilioOtpTemplateSid: string;
     geminiApiKey: string;
     openrouterApiKey: string;
     ollamaBaseUrl: string;
@@ -216,6 +223,10 @@ export function loadConfig(
         TWILIO_AUTH_TOKEN: (env.TWILIO_AUTH_TOKEN ?? "").trim(),
         TWILIO_WHATSAPP_FROM: (env.TWILIO_WHATSAPP_FROM ?? "").trim(),
         TWILIO_WEBHOOK_URL: (env.TWILIO_WEBHOOK_URL ?? "").trim(),
+        TWILIO_NOTIFICATION_TEMPLATE_SID: (
+            env.TWILIO_NOTIFICATION_TEMPLATE_SID ?? ""
+        ).trim(),
+        TWILIO_OTP_TEMPLATE_SID: (env.TWILIO_OTP_TEMPLATE_SID ?? "").trim(),
         GEMINI_API_KEY: (env.GEMINI_API_KEY ?? "").trim(),
         OPENROUTER_API_KEY: (env.OPENROUTER_API_KEY ?? "").trim(),
         OLLAMA_BASE_URL: (
@@ -267,6 +278,9 @@ export function loadConfig(
         twilioAuthToken: result.data.TWILIO_AUTH_TOKEN,
         twilioWhatsappFrom: result.data.TWILIO_WHATSAPP_FROM,
         twilioWebhookUrl: result.data.TWILIO_WEBHOOK_URL.replace(/\/+$/, ""),
+        twilioNotificationTemplateSid:
+            result.data.TWILIO_NOTIFICATION_TEMPLATE_SID,
+        twilioOtpTemplateSid: result.data.TWILIO_OTP_TEMPLATE_SID,
         geminiApiKey: result.data.GEMINI_API_KEY,
         openrouterApiKey: result.data.OPENROUTER_API_KEY,
         ollamaBaseUrl: result.data.OLLAMA_BASE_URL.replace(/\/+$/, ""),
