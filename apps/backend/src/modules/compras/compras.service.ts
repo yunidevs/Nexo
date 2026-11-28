@@ -7,6 +7,10 @@ import {
     type PrismaClient,
 } from "@prisma/client";
 import { AppError } from "../../errors/app-error.js";
+import {
+    contabilizarCompra,
+    contabilizarPagosCompra,
+} from "../contabilidad/contabilidad.service.js";
 
 export interface FiltrosCompras {
     empresaId: string;
@@ -268,6 +272,10 @@ const recibirCompra = async (
             },
         });
 
+        // Asientos contables de la compra recibida y sus pagos.
+        await contabilizarCompra(tx, compra.id);
+        await contabilizarPagosCompra(tx, compra.id);
+
         return tx.compra.findUniqueOrThrow({
             where: { id: compra.id },
             select: camposCompra,
@@ -318,6 +326,8 @@ const registrarPagoCompra = async (
                 monto,
             },
         });
+        // Asiento del pago a proveedor.
+        await contabilizarPagosCompra(tx, compra.id);
         return tx.compra.findUniqueOrThrow({
             where: { id: compra.id },
             select: camposCompra,

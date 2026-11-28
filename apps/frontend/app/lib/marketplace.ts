@@ -38,6 +38,10 @@ export interface TiendaMarketplace {
     tasaImpuesto: number | string;
     costoEnvio: number | string;
     comisionPorcentaje: number | string;
+    paypalHabilitado: boolean;
+    aceptaTransferencia: boolean;
+    aceptaEfectivo: boolean;
+    instruccionesPagoLocal: string | null;
     productos: ProductoTienda[];
 }
 
@@ -84,6 +88,23 @@ export interface ConsultaCatalogo {
     orden?: string;
     pagina?: number;
     porPagina?: number;
+}
+
+/** Reconstruye la consulta del catálogo desde los parámetros de la URL. */
+export function consultaCatalogoDesdeParametros(
+    parametros: URLSearchParams,
+): ConsultaCatalogo {
+    const pagina = Number(parametros.get("pagina"));
+    return {
+        q: parametros.get("q") ?? undefined,
+        categoria: parametros.get("categoria") ?? undefined,
+        empresa: parametros.get("empresa") ?? undefined,
+        precioMin: parametros.get("precioMin") ?? undefined,
+        precioMax: parametros.get("precioMax") ?? undefined,
+        disponible: parametros.get("disponible") ?? undefined,
+        orden: parametros.get("orden") ?? undefined,
+        pagina: Number.isInteger(pagina) && pagina > 1 ? pagina : undefined,
+    };
 }
 
 /** Construye el query string del catálogo omitiendo valores vacíos y por defecto. */
@@ -173,6 +194,11 @@ export function esTiendaMarketplace(valor: unknown): valor is TiendaMarketplace 
             typeof valor.costoEnvio === "number") &&
         (typeof valor.comisionPorcentaje === "string" ||
             typeof valor.comisionPorcentaje === "number") &&
+        typeof valor.paypalHabilitado === "boolean" &&
+        typeof valor.aceptaTransferencia === "boolean" &&
+        typeof valor.aceptaEfectivo === "boolean" &&
+        (typeof valor.instruccionesPagoLocal === "string" ||
+            valor.instruccionesPagoLocal === null) &&
         Array.isArray(valor.productos) &&
         valor.productos.every(esProductoTienda)
     );

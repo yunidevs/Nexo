@@ -567,6 +567,7 @@ describe("marketplace payment helpers", () => {
             $queryRaw: async () => [],
             pedidoMarketplace: {
                 findUnique: async () => pedido,
+                findFirst: async () => pedido,
                 update: async (args: {
                     data: Record<string, unknown>;
                 }) => {
@@ -590,6 +591,58 @@ describe("marketplace payment helpers", () => {
                     ventaCreada = args.data;
                     return { id: "venta-1" };
                 },
+                findUnique: async () => ({
+                    id: "venta-1",
+                    empresaId: "empresa-1",
+                    estado: "CONFIRMADA",
+                    subtotal: new Prisma.Decimal("1000.00"),
+                    descuento: new Prisma.Decimal(0),
+                    impuesto: new Prisma.Decimal(0),
+                    costoEnvio: new Prisma.Decimal(0),
+                    total: new Prisma.Decimal("1000.00"),
+                    creadaEn: new Date(),
+                    cliente: { nombre: "Cliente prueba" },
+                    pagos: [
+                        {
+                            id: "pago-1",
+                            metodo: "PAYPAL",
+                            monto: new Prisma.Decimal("1000.00"),
+                            creadaEn: new Date(),
+                        },
+                    ],
+                }),
+            },
+            cuentaContable: {
+                count: async () => 12,
+                findMany: async () =>
+                    [
+                        "1.1.01",
+                        "1.1.02",
+                        "1.1.03",
+                        "1.2.01",
+                        "2.1.01",
+                        "2.1.02",
+                        "3.1.01",
+                        "4.1.01",
+                        "4.1.02",
+                        "5.1.01",
+                        "5.1.02",
+                        "5.2.01",
+                    ].map((codigo) => ({
+                        id: `cta-${codigo}`,
+                        codigo,
+                    })),
+                createMany: async () => ({ count: 12 }),
+            },
+            asientoContable: {
+                count: async () => 0,
+                create: async () => ({ id: "asiento-1" }),
+                findMany: async () => [],
+            },
+            factura: {
+                findUnique: async () => null,
+                findFirst: async () => null,
+                create: async () => ({ id: "factura-1" }),
             },
         };
         const prisma = {

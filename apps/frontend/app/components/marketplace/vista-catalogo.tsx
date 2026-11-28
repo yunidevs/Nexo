@@ -61,14 +61,18 @@ function CuadriculaEsqueleto() {
             {Array.from({ length: 8 }, (_, indice) => (
                 <div
                     key={indice}
-                    className="animate-pulse overflow-hidden rounded-[16px] border border-mp-border bg-mp-warm"
+                    className="animate-pulse overflow-hidden rounded-[18px] border border-mp-border bg-mp-elevated"
                 >
                     <div className="aspect-[4/5] bg-mp-surface" />
-                    <div className="space-y-2 p-4">
-                        <div className="h-2.5 w-1/3 rounded bg-mp-surface" />
-                        <div className="h-4 w-full rounded bg-mp-surface" />
-                        <div className="h-4 w-2/3 rounded bg-mp-surface" />
-                        <div className="h-6 w-24 rounded bg-mp-surface" />
+                    <div className="p-4">
+                        <div className="h-2 w-1/2 rounded bg-mp-surface" />
+                        <div className="mt-2.5 h-4 w-full rounded bg-mp-surface" />
+                        <div className="mt-1.5 h-4 w-2/3 rounded bg-mp-surface" />
+                        <div className="mt-4 flex items-end justify-between">
+                            <div className="h-5 w-20 rounded bg-mp-surface" />
+                            <div className="h-2.5 w-14 rounded bg-mp-surface" />
+                        </div>
+                        <div className="mt-3 h-10 w-full rounded-full bg-mp-surface" />
                     </div>
                 </div>
             ))}

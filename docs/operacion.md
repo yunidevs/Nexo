@@ -97,6 +97,10 @@ Ver `apps/backend/src/config.ts` (validación Zod). Además de las existentes:
 
 - `REDIS_URL` — opcional, activa el cliente Redis.
 - `PORT` — puerto del API (default 4000).
+- `CFE_PROVEEDOR_URL` — opcional, endpoint del proveedor de facturación
+  electrónica (CFE/DGI u otro). Sin él las facturas quedan `PENDIENTE`.
+- `CFE_PROVEEDOR_TOKEN` — credencial Bearer del proveedor fiscal.
+- `CFE_PROVEEDOR_TIMEOUT_MS` — timeout del timbrado (default 10000).
 
 ## CI
 

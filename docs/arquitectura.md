@@ -45,10 +45,39 @@ Toda respuesta usa el mismo envelope:
   idempotencia por `paypalCaptureId`.
 - Marketplace: checkout con reserva de stock (`stockReservado`), pedidos
   multi-estado con `SeguimientoPedido`, comisión configurable.
+- Pagos del marketplace: PayPal Orders API con webhooks firmados e
+  idempotencia, más métodos locales por tienda (`aceptaTransferencia`,
+  `aceptaEfectivo`, `instruccionesPagoLocal` en `Empresa`). Los pedidos
+  locales quedan `PENDIENTE_PAGO` hasta 72 h y el vendedor los confirma o
+  rechaza desde `/marketplace/gestion` (`confirmar-pago`/`rechazar-pago`),
+  ejecutando la misma confirmación de venta que la captura de PayPal.
 - Tareas programadas: `worker.ts` (pedidos vencidos cada 60 s). El barrido
   perezoso dentro de requests se mantiene como fallback.
 - Cache/opcional: `src/lib/redis.ts`, cliente RESP mínimo sin dependencias,
   activo solo con `REDIS_URL`.
+- Contabilidad: partida doble en `CuentaContable`/`AsientoContable`/
+  `LineaAsiento`. Plan de cuentas estándar por empresa y asientos
+  automáticos e idempotentes desde ventas, compras y pagos (módulo
+  `modules/contabilidad`). Endpoints en `/api/contabilidad/*`.
+- Facturación: documento fiscal por venta (`Factura`, numeración correlativa
+  por empresa con lock `FOR UPDATE`, idempotente por `ventaId`). Se emite en
+  la misma transacción de la venta y se anula al cancelarla. Endpoints en
+  `/api/facturas/*` (solo lectura; la emisión es automática).
+- Impuestos: IVA por producto (`Producto.tasaIva`, `null` = tasa general de
+  la empresa) con discriminación por línea en `detalles_ventas`,
+  `detalles_compras` y `detalles_pedidos_marketplace` (`tasaIva`+`impuesto`).
+  El descuento de venta se prorratea por línea; `Venta.tasaImpuesto` guarda
+  la tasa efectiva resultante.
+- Facturación electrónica: `modules/fiscal` define el contrato
+  `AdaptadorFiscal` por país (`Empresa.pais`, default `UY`). El adaptador
+  HTTP genérico envía la factura al proveedor configurado por
+  `CFE_PROVEEDOR_URL`/`CFE_PROVEEDOR_TOKEN` post-commit (best-effort); el
+  resultado queda en `Factura.cfeEstado`/`cfeNumero`/`cfeFecha`
+  (TIMBRADO/PENDIENTE/ERROR). Sin proveedor configurado queda PENDIENTE.
+- Cartera (CxC/CxP): `modules/cxc-cxp` calcula saldos pendientes desde
+  `ventas`/`compras` + `pagos` (sin tablas nuevas), con aging por antigüedad
+  del documento (corriente ≤30 días, 31-60, 61-90, +90). Endpoints en
+  `/api/cxc-cxp/cxc` y `/api/cxc-cxp/cxp`; página `/cartera` en el frontend.
 
 ## Frontend (`apps/frontend`)
 
@@ -56,6 +85,17 @@ Next.js 16 App Router, React 19, Tailwind v4, componentes mayormente
 `"use client"` con estado local. Páginas públicas del marketplace
 (`app/marketplace/*`), zona de comprador (`app/cuenta/*`), panel ERP
 (`app/(workspace)/*` aprox.) y landing (`app/page.tsx`).
+
+SEO del marketplace: todas las páginas públicas del catálogo
+(`marketplace`, `productos`, `categorias`, `empresas`, `producto/[id]`,
+`tienda/[slug]`) son Server Components que fetchean la API en el servidor.
+Las interactivas (`producto`, `tienda`, `productos`) separan la vista
+cliente en archivos `vista-*.tsx`/`catalogo-cliente.tsx` que reciben datos
+por props. Todas exportan `generateMetadata` (título, descripción,
+canonical, OG) y las fichas incluyen JSON-LD (`Product`/`Store`).
+`app/sitemap.ts` y `app/robots.ts` generan `sitemap.xml`/`robots.txt`
+dinámicos desde la API pública; la base del sitio se configura con
+`NEXT_PUBLIC_SITE_URL`.
 
 ## Infraestructura (sin contenedores)
 

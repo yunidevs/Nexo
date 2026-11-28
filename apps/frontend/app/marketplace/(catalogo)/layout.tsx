@@ -10,7 +10,7 @@ export const metadata: Metadata = {
         template: "%s | Nexo Marketplace",
     },
     description:
-        "Descubrí productos de diferentes empresas en un solo lugar y comprá de forma segura con PayPal.",
+        "Descubrí productos de diferentes empresas en un solo lugar y comprá de forma segura.",
 };
 
 export default function MarketplaceLayout({

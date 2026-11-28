@@ -1,7 +1,5 @@
-"use client";
-
+import type { Metadata } from "next";
 import Link from "next/link";
-import { useEffect, useState } from "react";
 import { TarjetaEmpresa } from "@/app/components/marketplace/tarjeta-empresa";
 import {
     contenedor,
@@ -11,56 +9,34 @@ import {
 } from "@/app/components/marketplace/estilos";
 import { apiRequest } from "@/app/lib/api";
 import {
-    esTiendaMarketplace,
+    esListaTiendas,
     type TiendaMarketplace,
 } from "@/app/lib/marketplace";
 
-function esListaTiendas(
-    valor: unknown,
-): valor is { tiendas: TiendaMarketplace[] } {
-    return (
-        typeof valor === "object" &&
-        valor !== null &&
-        Array.isArray((valor as { tiendas?: unknown }).tiendas) &&
-        (valor as { tiendas: unknown[] }).tiendas.every(esTiendaMarketplace)
-    );
-}
+export const metadata: Metadata = {
+    title: "Empresas",
+    description:
+        "Conocé las empresas que venden sus productos en Nexo Marketplace.",
+};
 
-export default function PaginaEmpresasMarketplace() {
-    const [tiendas, setTiendas] = useState<TiendaMarketplace[] | null>(null);
-    const [error, setError] = useState("");
+export default async function PaginaEmpresasMarketplace() {
+    let tiendas: TiendaMarketplace[] = [];
+    let error = "";
 
-    useEffect(() => {
-        let cancelada = false;
-        async function cargarTiendas() {
-            try {
-                const datos = await apiRequest("/marketplace/tiendas");
-                if (cancelada) return;
-                if (esListaTiendas(datos)) {
-                    setTiendas(
-                        datos.tiendas.filter(
-                            (tienda) => tienda.productos.length > 0,
-                        ),
-                    );
-                } else {
-                    throw new Error(
-                        "La API devolvió las tiendas con un formato no válido.",
-                    );
-                }
-            } catch (errorCarga) {
-                if (cancelada) return;
-                setError(
-                    errorCarga instanceof Error
-                        ? errorCarga.message
-                        : "No se pudo cargar el listado de empresas.",
-                );
-            }
+    try {
+        const datos = await apiRequest("/marketplace/tiendas");
+        if (!esListaTiendas(datos)) {
+            throw new Error(
+                "La API devolvió las tiendas con un formato no válido.",
+            );
         }
-        void cargarTiendas();
-        return () => {
-            cancelada = true;
-        };
-    }, []);
+        tiendas = datos.tiendas.filter((tienda) => tienda.productos.length > 0);
+    } catch (errorCarga) {
+        error =
+            errorCarga instanceof Error
+                ? errorCarga.message
+                : "No se pudo cargar el listado de empresas.";
+    }
 
     return (
         <main>
@@ -107,21 +83,7 @@ export default function PaginaEmpresasMarketplace() {
                     </p>
                 ) : null}
 
-                {tiendas === null && !error ? (
-                    <div
-                        aria-hidden="true"
-                        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
-                    >
-                        {Array.from({ length: 3 }).map((_, indice) => (
-                            <div
-                                key={indice}
-                                className="h-56 animate-pulse rounded-[16px] border border-mp-border bg-mp-warm"
-                            />
-                        ))}
-                    </div>
-                ) : null}
-
-                {tiendas && tiendas.length > 0 ? (
+                {tiendas.length > 0 ? (
                     <div className="mp-cuadricula grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                         {tiendas.map((tienda) => (
                             <TarjetaEmpresa
@@ -130,7 +92,7 @@ export default function PaginaEmpresasMarketplace() {
                             />
                         ))}
                     </div>
-                ) : tiendas && tiendas.length === 0 ? (
+                ) : !error ? (
                     <div className="rounded-[16px] border border-mp-border bg-mp-elevated px-6 py-14 text-center">
                         <h2 className="font-serif text-[1.35rem] text-mp-primary">
                             Todavía no hay empresas publicando productos

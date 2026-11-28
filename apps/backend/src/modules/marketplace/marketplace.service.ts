@@ -16,6 +16,9 @@ import { z } from "zod";
 import type { AppConfig } from "../../config.js";
 import { AppError } from "../../errors/app-error.js";
 import { redisGet, redisSet } from "../../lib/redis.js";
+import { contabilizarVenta } from "../contabilidad/contabilidad.service.js";
+import { emitirFactura } from "../facturacion/facturacion.service.js";
+import { intentarTimbradoFactura } from "../fiscal/timbrado.service.js";
 import {
     convertirImportePayPal,
     createPayPalService,
@@ -45,6 +48,9 @@ import {
 
 const IMPORTE_MAXIMO = new Prisma.Decimal("9999999999.99");
 const VIGENCIA_PEDIDO_MS = 30 * 60 * 1000;
+// Ventana para que el vendedor confirme un pago local (transferencia o
+// efectivo contra entrega) antes de que el pedido se cancele solo.
+const VIGENCIA_PEDIDO_LOCAL_MS = 72 * 60 * 60 * 1000;
 const VIGENCIA_CODIGO_MS = 10 * 60 * 1000;
 const ESPERA_REENVIO_CODIGO_MS = 60 * 1000;
 const LIMITE_CODIGOS_POR_HORA = 5;
@@ -94,6 +100,15 @@ export interface ArticuloCheckout {
     cantidad: number;
 }
 
+/** Métodos de pago ofrecidos en el checkout del marketplace. */
+export type MetodoPagoCheckout = "PAYPAL" | "TRANSFERENCIA" | "EFECTIVO";
+
+export const METODOS_PAGO_CHECKOUT: readonly MetodoPagoCheckout[] = [
+    "PAYPAL",
+    "TRANSFERENCIA",
+    "EFECTIVO",
+];
+
 export interface DatosCheckoutMarketplace {
     tiendaSlug: string;
     nombre: string;
@@ -104,6 +119,7 @@ export interface DatosCheckoutMarketplace {
     direccion: string;
     codigoPostal?: string | undefined;
     notaEntrega?: string | undefined;
+    metodoPago?: MetodoPagoCheckout | undefined;
     detalles: ArticuloCheckout[];
 }
 
@@ -111,6 +127,9 @@ export interface DatosTiendaMarketplace {
     activa: boolean;
     slug: string;
     costoEnvio: number;
+    aceptaTransferencia: boolean;
+    aceptaEfectivo: boolean;
+    instruccionesPagoLocal: string;
 }
 
 export interface ProductoMarketplacePublico {
@@ -130,6 +149,10 @@ export interface TiendaMarketplacePublica {
     tasaImpuesto: Prisma.Decimal;
     costoEnvio: Prisma.Decimal;
     comisionPorcentaje: number;
+    paypalHabilitado: boolean;
+    aceptaTransferencia: boolean;
+    aceptaEfectivo: boolean;
+    instruccionesPagoLocal: string | null;
     productos: ProductoMarketplacePublico[];
 }
 
@@ -139,6 +162,9 @@ export interface ConfiguracionMarketplacePublica {
     costoEnvio: Prisma.Decimal;
     paypalConfigurado: boolean;
     comisionPorcentaje: number;
+    aceptaTransferencia: boolean;
+    aceptaEfectivo: boolean;
+    instruccionesPagoLocal: string | null;
 }
 
 /**
@@ -162,6 +188,7 @@ export interface EstadoPagoMarketplace {
     estado: EstadoPedidoMarketplace;
     total: Prisma.Decimal;
     tienda: string;
+    metodoPago: MetodoPago;
     creadaEn: Date;
     trackingUrl?: string;
 }
@@ -215,6 +242,7 @@ const camposPedidoMarketplace = {
     costoEnvio: true,
     total: true,
     comision: true,
+    metodoPago: true,
     creadaEn: true,
     pagadaEn: true,
     ventaId: true,
@@ -259,7 +287,7 @@ export interface MarketplaceService {
         datos: DatosCheckoutMarketplace,
         idempotencyKey: string,
         cuentaClienteId?: string,
-    ): Promise<{ pedidoId: string; urlPago: string }>;
+    ): Promise<{ pedidoId: string; urlPago: string | null }>;
     capturarPedido(
         pedidoId: string,
         paypalOrderId: string,
@@ -301,6 +329,17 @@ export interface MarketplaceService {
         empresaId: string,
         usuarioId: string | null,
         pedidoId: string,
+    ): Promise<EstadoPedidoMarketplace>;
+    confirmarPagoLocal(
+        empresaId: string,
+        pedidoId: string,
+        usuarioId: string | null,
+    ): Promise<EstadoPedidoMarketplace>;
+    rechazarPagoLocal(
+        empresaId: string,
+        pedidoId: string,
+        usuarioId: string | null,
+        motivo?: string,
     ): Promise<EstadoPedidoMarketplace>;
     liberarPedidosVencidos(): Promise<void>;
 }
@@ -353,13 +392,17 @@ function reservationLost(): AppError {
     );
 }
 
-function mapearTienda(tienda: {
-    id: string;
-    nombre: string;
-    tiendaSlug: string | null;
-    tasaImpuesto: Prisma.Decimal;
-    costoEnvio: Prisma.Decimal;
-    productos: Array<{
+function mapearTienda(
+    tienda: {
+        id: string;
+        nombre: string;
+        tiendaSlug: string | null;
+        tasaImpuesto: Prisma.Decimal;
+        costoEnvio: Prisma.Decimal;
+        aceptaTransferencia: boolean;
+        aceptaEfectivo: boolean;
+        instruccionesPagoLocal: string | null;
+        productos: Array<{
         id: string;
         sku: string;
         nombre: string;
@@ -368,8 +411,11 @@ function mapearTienda(tienda: {
         imagenUrl: string | null;
         stock: number;
         stockReservado: number;
-    }>;
-}, comisionPorcentaje: number): TiendaMarketplacePublica {
+        }>;
+    },
+    comisionPorcentaje: number,
+    paypalHabilitado: boolean,
+): TiendaMarketplacePublica {
     if (!tienda.tiendaSlug) {
         throw new AppError(
             "TIENDA_NO_ENCONTRADA",
@@ -384,6 +430,10 @@ function mapearTienda(tienda: {
         tasaImpuesto: tienda.tasaImpuesto,
         costoEnvio: tienda.costoEnvio,
         comisionPorcentaje,
+        paypalHabilitado,
+        aceptaTransferencia: tienda.aceptaTransferencia,
+        aceptaEfectivo: tienda.aceptaEfectivo,
+        instruccionesPagoLocal: tienda.instruccionesPagoLocal,
         productos: tienda.productos
             .map((producto) => ({
                 id: producto.id,
@@ -403,6 +453,9 @@ const camposTienda = {
     tiendaSlug: true,
     tasaImpuesto: true,
     costoEnvio: true,
+    aceptaTransferencia: true,
+    aceptaEfectivo: true,
+    instruccionesPagoLocal: true,
     productos: {
         where: {
             activo: true,
@@ -685,6 +738,217 @@ export const createMarketplaceService = (
         });
     };
 
+    /**
+     * Núcleo compartido de confirmación de pago: descuenta stock, crea la
+     * venta con sus detalles y pago, marca el pedido como PAGO_CONFIRMADO,
+     * registra el seguimiento y emite los asientos contables y la factura.
+     * Lo usan tanto la captura de PayPal como la confirmación manual de
+     * pagos locales (transferencia/efectivo) por parte del vendedor.
+     */
+    const confirmarVentaDePedido = async (
+        pedidoId: string,
+        empresaId: string | null,
+        opciones: {
+            metodoPago: MetodoPago;
+            paypal?: { orderId: string; captureId: string };
+            pagoPrevio?: {
+                orderId: string;
+                importe: Prisma.Decimal;
+                moneda: string;
+            };
+            detalleEvento: string;
+            observacionesEvento?: string | undefined;
+        },
+    ) => {
+        let ventaIdConfirmada: string | null = null;
+        let empresaIdConfirmada: string | null = null;
+        await prisma.$transaction(async (tx) => {
+            await tx.$queryRaw(
+                Prisma.sql`SELECT "id" FROM "pedidos_marketplace" WHERE "id" = ${pedidoId}::uuid FOR UPDATE`,
+            );
+            const pedido = await tx.pedidoMarketplace.findFirst({
+                where: { id: pedidoId, ...(empresaId ? { empresaId } : {}) },
+                include: {
+                    empresa: { select: { nombre: true } },
+                    detalles: {
+                        orderBy: { productoId: "asc" },
+                    },
+                },
+            });
+            if (!pedido) {
+                throw new AppError(
+                    "PEDIDO_NO_ENCONTRADO",
+                    "El pedido del marketplace no existe.",
+                    404,
+                );
+            }
+            if (pedido.estado !== EstadoPedidoMarketplace.PENDIENTE_PAGO) {
+                return;
+            }
+            if (opciones.pagoPrevio) {
+                const esperado = opciones.pagoPrevio;
+                if (
+                    pedido.paypalOrderId !== esperado.orderId ||
+                    !pedido.paypalAmount ||
+                    !pedido.paypalCurrency ||
+                    !pedido.paypalAmount.equals(esperado.importe) ||
+                    pedido.paypalCurrency !== esperado.moneda
+                ) {
+                    throw new AppError(
+                        "PAGO_NO_COINCIDE",
+                        "El pago confirmado por PayPal no coincide con el pedido.",
+                        409,
+                    );
+                }
+            }
+
+            const idsProductos = pedido.detalles.map(
+                ({ productoId }) => productoId,
+            );
+            await tx.$queryRaw(
+                Prisma.sql`SELECT "id" FROM "productos" WHERE "id" IN (${Prisma.join(idsProductos.map((id) => Prisma.sql`${id}::uuid`))}) ORDER BY "id" FOR UPDATE`,
+            );
+
+            const cliente = await resolverClienteCompra(tx, pedido.empresaId, {
+                nombre: pedido.nombreComprador,
+                correo: pedido.correoComprador,
+                telefono: pedido.telefonoComprador,
+                direccion: pedido.direccion,
+                localidad: pedido.localidad,
+                departamento: pedido.departamento,
+            });
+
+            if (pedido.cuentaClienteId) {
+                await tx.cliente.updateMany({
+                    where: {
+                        id: cliente.id,
+                        cuentaClienteId: null,
+                    },
+                    data: { cuentaClienteId: pedido.cuentaClienteId },
+                });
+            }
+
+            for (const detalle of pedido.detalles) {
+                const producto = await tx.producto.findFirst({
+                    where: {
+                        id: detalle.productoId,
+                        empresaId: pedido.empresaId,
+                    },
+                    select: { id: true, stock: true },
+                });
+                if (!producto || producto.stock < detalle.cantidad) {
+                    throw reservationLost();
+                }
+                const stockNuevo = producto.stock - detalle.cantidad;
+                const actualizado = await tx.producto.updateMany({
+                    where: {
+                        id: producto.id,
+                        stock: producto.stock,
+                        stockReservado: { gte: detalle.cantidad },
+                    },
+                    data: {
+                        stock: { decrement: detalle.cantidad },
+                        stockReservado: { decrement: detalle.cantidad },
+                    },
+                });
+                if (actualizado.count !== 1) throw reservationLost();
+                await tx.movimientoInventario.create({
+                    data: {
+                        empresaId: pedido.empresaId,
+                        productoId: producto.id,
+                        usuarioId: null,
+                        tipo: TipoMovimientoInventario.SALIDA,
+                        cantidad: -detalle.cantidad,
+                        stockAnterior: producto.stock,
+                        stockNuevo,
+                        motivo: `Venta marketplace ${pedido.id}`,
+                    },
+                });
+            }
+
+            const venta = await tx.venta.create({
+                data: {
+                    empresaId: pedido.empresaId,
+                    clienteId: cliente.id,
+                    usuarioId: null,
+                    subtotal: pedido.subtotal,
+                    descuento: new Prisma.Decimal(0),
+                    tasaImpuesto: pedido.tasaImpuesto,
+                    impuesto: pedido.impuesto,
+                    costoEnvio: pedido.costoEnvio,
+                    total: pedido.total,
+                    detalles: {
+                        create: pedido.detalles.map((detalle) => ({
+                            productoId: detalle.productoId,
+                            cantidad: detalle.cantidad,
+                            precioUnitario: detalle.precioUnitario,
+                            subtotal: detalle.subtotal,
+                            tasaIva: detalle.tasaIva,
+                            impuesto: detalle.impuesto,
+                        })),
+                    },
+                    pagos: {
+                        create: {
+                            usuarioId: null,
+                            metodo: opciones.metodoPago,
+                            monto: pedido.total,
+                        },
+                    },
+                },
+                select: { id: true },
+            });
+            await tx.pedidoMarketplace.update({
+                where: { id: pedido.id },
+                data: {
+                    estado: EstadoPedidoMarketplace.PAGO_CONFIRMADO,
+                    ...(opciones.paypal
+                        ? {
+                              paypalOrderId: opciones.paypal.orderId,
+                              paypalCaptureId: opciones.paypal.captureId,
+                          }
+                        : {}),
+                    ventaId: venta.id,
+                    clienteId: cliente.id,
+                    pagadaEn: new Date(),
+                },
+            });
+
+            await registrarEventoSeguimiento(
+                tx,
+                pedido.id,
+                EstadoPedidoMarketplace.PAGO_CONFIRMADO,
+                opciones.detalleEvento,
+                opciones.observacionesEvento,
+            );
+
+            // Asientos contables de la venta y del pago.
+            await contabilizarVenta(tx, venta.id);
+            // Factura fiscal de la venta del marketplace.
+            await emitirFactura(tx, venta.id);
+            ventaIdConfirmada = venta.id;
+            empresaIdConfirmada = pedido.empresaId;
+        }, OPCIONES_TRANSACCION);
+
+        // Timbrado fiscal post-commit (best-effort).
+        if (ventaIdConfirmada && empresaIdConfirmada) {
+            try {
+                const factura = await prisma.factura.findUnique({
+                    where: { ventaId: ventaIdConfirmada },
+                    select: { id: true },
+                });
+                if (factura) {
+                    intentarTimbradoFactura(
+                        prisma,
+                        empresaIdConfirmada,
+                        factura.id,
+                    );
+                }
+            } catch {
+                // La factura queda PENDIENTE para reintento.
+            }
+        }
+    };
+
     const registrarPagoAprobado = async (
         pedidoId: string,
         captura: PayPalCapture,
@@ -731,156 +995,13 @@ export const createMarketplaceService = (
         }
 
         try {
-            await prisma.$transaction(async (tx) => {
-                await tx.$queryRaw(
-                    Prisma.sql`SELECT "id" FROM "pedidos_marketplace" WHERE "id" = ${pedidoId}::uuid FOR UPDATE`,
-                );
-                const pedido = await tx.pedidoMarketplace.findUnique({
-                    where: { id: pedidoId },
-                    include: {
-                        empresa: { select: { nombre: true } },
-                        detalles: {
-                            orderBy: { productoId: "asc" },
-                        },
-                    },
-                });
-                if (!pedido) {
-                    throw new AppError(
-                        "PEDIDO_NO_ENCONTRADO",
-                        "El pedido del marketplace no existe.",
-                        404,
-                    );
-                }
-                if (pedido.estado !== EstadoPedidoMarketplace.PENDIENTE_PAGO) {
-                    return;
-                }
-                if (
-                    pedido.paypalOrderId !== esperado.orderId ||
-                    !pedido.paypalAmount ||
-                    !pedido.paypalCurrency ||
-                    !pedido.paypalAmount.equals(esperado.importe) ||
-                    pedido.paypalCurrency !== esperado.moneda
-                ) {
-                    throw new AppError(
-                        "PAGO_NO_COINCIDE",
-                        "El pago confirmado por PayPal no coincide con el pedido.",
-                        409,
-                    );
-                }
-
-                const idsProductos = pedido.detalles.map(
-                    ({ productoId }) => productoId,
-                );
-                await tx.$queryRaw(
-                    Prisma.sql`SELECT "id" FROM "productos" WHERE "id" IN (${Prisma.join(idsProductos.map((id) => Prisma.sql`${id}::uuid`))}) ORDER BY "id" FOR UPDATE`,
-                );
-
-                const cliente = await resolverClienteCompra(tx, pedido.empresaId, {
-                    nombre: pedido.nombreComprador,
-                    correo: pedido.correoComprador,
-                    telefono: pedido.telefonoComprador,
-                    direccion: pedido.direccion,
-                    localidad: pedido.localidad,
-                    departamento: pedido.departamento,
-                });
-
-                if (pedido.cuentaClienteId) {
-                    await tx.cliente.updateMany({
-                        where: {
-                            id: cliente.id,
-                            cuentaClienteId: null,
-                        },
-                        data: { cuentaClienteId: pedido.cuentaClienteId },
-                    });
-                }
-
-                for (const detalle of pedido.detalles) {
-                    const producto = await tx.producto.findFirst({
-                        where: {
-                            id: detalle.productoId,
-                            empresaId: pedido.empresaId,
-                        },
-                        select: { id: true, stock: true },
-                    });
-                    if (!producto || producto.stock < detalle.cantidad) {
-                        throw reservationLost();
-                    }
-                    const stockNuevo = producto.stock - detalle.cantidad;
-                    const actualizado = await tx.producto.updateMany({
-                        where: {
-                            id: producto.id,
-                            stock: producto.stock,
-                            stockReservado: { gte: detalle.cantidad },
-                        },
-                        data: {
-                            stock: { decrement: detalle.cantidad },
-                            stockReservado: { decrement: detalle.cantidad },
-                        },
-                    });
-                    if (actualizado.count !== 1) throw reservationLost();
-                    await tx.movimientoInventario.create({
-                        data: {
-                            empresaId: pedido.empresaId,
-                            productoId: producto.id,
-                            usuarioId: null,
-                            tipo: TipoMovimientoInventario.SALIDA,
-                            cantidad: -detalle.cantidad,
-                            stockAnterior: producto.stock,
-                            stockNuevo,
-                            motivo: `Venta marketplace ${pedido.id}`,
-                        },
-                    });
-                }
-
-                const venta = await tx.venta.create({
-                    data: {
-                        empresaId: pedido.empresaId,
-                        clienteId: cliente.id,
-                        usuarioId: null,
-                        subtotal: pedido.subtotal,
-                        descuento: new Prisma.Decimal(0),
-                        tasaImpuesto: pedido.tasaImpuesto,
-                        impuesto: pedido.impuesto,
-                        costoEnvio: pedido.costoEnvio,
-                        total: pedido.total,
-                        detalles: {
-                            create: pedido.detalles.map((detalle) => ({
-                                productoId: detalle.productoId,
-                                cantidad: detalle.cantidad,
-                                precioUnitario: detalle.precioUnitario,
-                                subtotal: detalle.subtotal,
-                            })),
-                        },
-                        pagos: {
-                            create: {
-                                usuarioId: null,
-                                metodo: MetodoPago.PAYPAL,
-                                monto: pedido.total,
-                            },
-                        },
-                    },
-                    select: { id: true },
-                });
-                await tx.pedidoMarketplace.update({
-                    where: { id: pedido.id },
-                    data: {
-                        estado: EstadoPedidoMarketplace.PAGO_CONFIRMADO,
-                        paypalOrderId: esperado.orderId,
-                        paypalCaptureId: captura.id,
-                        ventaId: venta.id,
-                        clienteId: cliente.id,
-                        pagadaEn: new Date(),
-                    },
-                });
-
-                await registrarEventoSeguimiento(
-                    tx,
-                    pedido.id,
-                    EstadoPedidoMarketplace.PAGO_CONFIRMADO,
-                    "Pago confirmado exitosamente vía PayPal.",
-                    `Orden PayPal: ${esperado.orderId}, Captura: ${captura.id}`,
-                );
-            }, OPCIONES_TRANSACCION);
+            await confirmarVentaDePedido(pedidoId, null, {
+                metodoPago: MetodoPago.PAYPAL,
+                paypal: { orderId: esperado.orderId, captureId: captura.id },
+                pagoPrevio: esperado,
+                detalleEvento: "Pago confirmado exitosamente vía PayPal.",
+                observacionesEvento: `Orden PayPal: ${esperado.orderId}, Captura: ${captura.id}`,
+            });
         } catch (error) {
             if (
                 error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -1293,6 +1414,7 @@ export const createMarketplaceService = (
                     mapearTienda(
                         tienda,
                         config.marketplaceCommissionPercent ?? 2,
+                        paypal.configurado,
                     ),
                 )
                 .filter((tienda) => tienda.productos.length > 0);
@@ -1312,6 +1434,7 @@ export const createMarketplaceService = (
             return mapearTienda(
                 tienda,
                 config.marketplaceCommissionPercent ?? 2,
+                paypal.configurado,
             );
         },
 
@@ -1427,6 +1550,7 @@ export const createMarketplaceService = (
                     id: true,
                     estado: true,
                     total: true,
+                    metodoPago: true,
                     creadaEn: true,
                     empresa: { select: { nombre: true } },
                 },
@@ -1444,6 +1568,7 @@ export const createMarketplaceService = (
                 estado: pedido.estado,
                 total: pedido.total,
                 tienda: pedido.empresa.nombre,
+                metodoPago: pedido.metodoPago,
                 creadaEn: pedido.creadaEn,
                 trackingUrl: `/marketplace/seguimiento/${pedido.id}?t=${token}`,
             };
@@ -1657,7 +1782,14 @@ export const createMarketplaceService = (
 
         async crearCheckout(datos, idempotencyKey, cuentaClienteId) {
             await liberarPedidosVencidos();
-            requirePayPalConfig(config);
+            const metodoPago: MetodoPagoCheckout =
+                datos.metodoPago ?? "PAYPAL";
+            // PayPal es obligatorio solo cuando el comprador elige pagar con
+            // tarjeta/billetera; los métodos locales no dependen de su
+            // configuración y los confirma el vendedor a mano.
+            if (metodoPago === "PAYPAL") {
+                requirePayPalConfig(config);
+            }
             // El número de WhatsApp se registra como dato de contacto del
             // comprador, pero su verificación (OTP) ya no es requisito para
             // llegar al checkout de PayPal: PayPal gestiona su propia
@@ -1674,6 +1806,7 @@ export const createMarketplaceService = (
                 id: string;
                 estado: EstadoPedidoMarketplace;
                 total: Prisma.Decimal;
+                metodoPago: MetodoPago;
                 paypalOrderId: string | null;
                 paypalRedirectUrl: string | null;
                 paypalAmount: Prisma.Decimal | null;
@@ -1738,6 +1871,7 @@ export const createMarketplaceService = (
                         id: true,
                         estado: true,
                         total: true,
+                        metodoPago: true,
                         paypalOrderId: true,
                         paypalRedirectUrl: true,
                         paypalAmount: true,
@@ -1760,6 +1894,11 @@ export const createMarketplaceService = (
                         "El checkout ya fue iniciado y está pendiente de confirmación. Consulta tu pedido antes de volver a intentarlo.",
                         409,
                     );
+                }
+                // Los pedidos con pago local no tienen enlace de pago: el
+                // comprador coordina la transferencia/entrega por fuera.
+                if (existente.metodoPago !== MetodoPago.PAYPAL) {
+                    return { pedidoId: existente.id, urlPago: null };
                 }
                 if (existente.paypalRedirectUrl) {
                     return {
@@ -1825,6 +1964,8 @@ export const createMarketplaceService = (
                     id: true,
                     tasaImpuesto: true,
                     costoEnvio: true,
+                    aceptaTransferencia: true,
+                    aceptaEfectivo: true,
                 },
             });
             if (!empresa) {
@@ -1834,9 +1975,29 @@ export const createMarketplaceService = (
                     404,
                 );
             }
+            // El método local debe estar habilitado por la tienda; PayPal es
+            // el método por defecto y no requiere configuración del vendedor.
+            if (
+                (metodoPago === "TRANSFERENCIA" &&
+                    !empresa.aceptaTransferencia) ||
+                (metodoPago === "EFECTIVO" && !empresa.aceptaEfectivo)
+            ) {
+                throw new AppError(
+                    "METODO_PAGO_NO_DISPONIBLE",
+                    "La tienda no acepta ese método de pago.",
+                    400,
+                );
+            }
             const ids = datos.detalles.map(({ productoId }) => productoId);
             const ahora = new Date();
-            const expiraEn = new Date(ahora.getTime() + VIGENCIA_PEDIDO_MS);
+            // Los pagos locales esperan la confirmación manual del vendedor:
+            // se les da una ventana mucho mayor que el checkout de PayPal.
+            const expiraEn = new Date(
+                ahora.getTime() +
+                    (metodoPago === "PAYPAL"
+                        ? VIGENCIA_PEDIDO_MS
+                        : VIGENCIA_PEDIDO_LOCAL_MS),
+            );
 
             let pedido: Prisma.PedidoMarketplaceGetPayload<{
                 include: { detalles: true };
@@ -1860,6 +2021,7 @@ export const createMarketplaceService = (
                             precioVenta: true,
                             stock: true,
                             stockReservado: true,
+                            tasaIva: true,
                         },
                     });
                     if (
@@ -1904,10 +2066,28 @@ export const createMarketplaceService = (
                         (suma, detalle) => suma.add(detalle.subtotal),
                         new Prisma.Decimal(0),
                     );
-                    const impuesto = subtotal
-                        .mul(empresa.tasaImpuesto)
-                        .div(100)
-                        .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
+                    // IVA por línea: cada producto puede tener su tasa;
+                    // si no, se usa la tasa general de la tienda.
+                    const lineas = detalles.map((detalle) => {
+                        const tasa =
+                            detalle.producto.tasaIva ?? empresa.tasaImpuesto;
+                        const impuestoLinea = detalle.subtotal
+                            .mul(tasa)
+                            .div(100)
+                            .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
+                        return { tasaIva: tasa, impuesto: impuestoLinea };
+                    });
+                    const impuesto = lineas.reduce(
+                        (suma, linea) => suma.add(linea.impuesto),
+                        new Prisma.Decimal(0),
+                    );
+                    const baseImponible = subtotal;
+                    const tasaEfectiva = baseImponible.isZero()
+                        ? new Prisma.Decimal(0)
+                        : impuesto
+                              .div(baseImponible)
+                              .mul(100)
+                              .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
                     const total = subtotal.add(impuesto).add(empresa.costoEnvio);
                     const comision = calcularComisionMarketplace(
                         total,
@@ -1923,11 +2103,14 @@ export const createMarketplaceService = (
                             400,
                         );
                     }
-                    const importePayPal = convertirImportePayPal(
-                        total,
-                        tasaPayPal,
-                        monedaPayPal,
-                    );
+                    const esPayPal = metodoPago === "PAYPAL";
+                    const importePayPal = esPayPal
+                        ? convertirImportePayPal(
+                              total,
+                              tasaPayPal,
+                              monedaPayPal,
+                          )
+                        : null;
 
                     for (const detalle of detalles) {
                         const reserva = await tx.producto.updateMany({
@@ -1956,24 +2139,36 @@ export const createMarketplaceService = (
                             codigoPostal: datos.codigoPostal ?? null,
                             notaEntrega: datos.notaEntrega ?? null,
                             subtotal,
-                            tasaImpuesto: empresa.tasaImpuesto,
+                            tasaImpuesto: tasaEfectiva,
                             impuesto,
                             costoEnvio: empresa.costoEnvio,
                             total,
                             comision,
                             expiraEn,
+                            metodoPago:
+                                metodoPago === "PAYPAL"
+                                    ? MetodoPago.PAYPAL
+                                    : metodoPago === "TRANSFERENCIA"
+                                      ? MetodoPago.TRANSFERENCIA
+                                      : MetodoPago.EFECTIVO,
                             idempotencyKey,
                             idempotencyRequestHash,
-                            paypalAmount: importePayPal,
-                            paypalCurrency: monedaPayPal,
+                            ...(importePayPal
+                                ? {
+                                      paypalAmount: importePayPal,
+                                      paypalCurrency: monedaPayPal,
+                                  }
+                                : {}),
                             detalles: {
-                                create: detalles.map((detalle) => ({
+                                create: detalles.map((detalle, indice) => ({
                                     productoId: detalle.producto.id,
                                     sku: detalle.producto.sku,
                                     nombre: detalle.producto.nombre,
                                     cantidad: detalle.cantidad,
                                     precioUnitario: detalle.producto.precioVenta,
                                     subtotal: detalle.subtotal,
+                                    tasaIva: lineas[indice]?.tasaIva ?? null,
+                                    impuesto: lineas[indice]?.impuesto ?? null,
                                 })),
                             },
                         },
@@ -1989,6 +2184,13 @@ export const createMarketplaceService = (
                     if (checkoutConcurrente) return checkoutConcurrente;
                 }
                 throw error;
+            }
+
+            // Con pago local no hay orden de PayPal que crear: el pedido
+            // queda PENDIENTE_PAGO hasta que el vendedor confirme la
+            // recepción del dinero (o el comprador pague contra entrega).
+            if (metodoPago !== "PAYPAL") {
+                return { pedidoId: pedido.id, urlPago: null };
             }
 
             try {
@@ -2105,11 +2307,11 @@ export const createMarketplaceService = (
         },
 
         async cancelarPedido(pedidoId, paypalOrderId) {
-            requirePayPalConfig(config);
             const pedido = await prisma.pedidoMarketplace.findUnique({
                 where: { id: pedidoId },
                 select: {
                     estado: true,
+                    metodoPago: true,
                     paypalOrderId: true,
                     paypalCaptureId: true,
                 },
@@ -2121,6 +2323,19 @@ export const createMarketplaceService = (
                     404,
                 );
             }
+            // Los pedidos con pago local no tienen orden de PayPal: el
+            // comprador puede cancelarlos mientras sigan pendientes.
+            if (pedido.metodoPago !== MetodoPago.PAYPAL) {
+                if (pedido.estado !== EstadoPedidoMarketplace.PENDIENTE_PAGO) {
+                    return pedido.estado;
+                }
+                await liberarReservaPedido(
+                    pedidoId,
+                    EstadoPedidoMarketplace.CANCELADO,
+                );
+                return EstadoPedidoMarketplace.CANCELADO;
+            }
+            requirePayPalConfig(config);
             if (!pedido.paypalOrderId || pedido.paypalOrderId !== paypalOrderId) {
                 throw new AppError(
                     "PAGO_NO_COINCIDE",
@@ -2157,6 +2372,9 @@ export const createMarketplaceService = (
                     tiendaActiva: true,
                     tiendaSlug: true,
                     costoEnvio: true,
+                    aceptaTransferencia: true,
+                    aceptaEfectivo: true,
+                    instruccionesPagoLocal: true,
                 },
             });
             if (!empresa) {
@@ -2173,6 +2391,9 @@ export const createMarketplaceService = (
                 paypalConfigurado: paypal.configurado,
                 comisionPorcentaje:
                     config.marketplaceCommissionPercent ?? 2,
+                aceptaTransferencia: empresa.aceptaTransferencia,
+                aceptaEfectivo: empresa.aceptaEfectivo,
+                instruccionesPagoLocal: empresa.instruccionesPagoLocal,
             };
         },
 
@@ -2184,8 +2405,19 @@ export const createMarketplaceService = (
                     400,
                 );
             }
-            if (datos.activa) {
-                requirePayPalConfig(config);
+            // La tienda puede operar solo con métodos de pago locales aunque
+            // PayPal no esté configurado; se exige al menos una vía de cobro.
+            if (
+                datos.activa &&
+                !paypal.configurado &&
+                !datos.aceptaTransferencia &&
+                !datos.aceptaEfectivo
+            ) {
+                throw new AppError(
+                    "PAGO_NO_CONFIGURADO",
+                    "Configura PayPal o habilita al menos un método de pago local antes de publicar la tienda.",
+                    400,
+                );
             }
             try {
                 await prisma.empresa.update({
@@ -2194,6 +2426,10 @@ export const createMarketplaceService = (
                         tiendaActiva: datos.activa,
                         tiendaSlug: datos.slug || null,
                         costoEnvio: new Prisma.Decimal(datos.costoEnvio),
+                        aceptaTransferencia: datos.aceptaTransferencia,
+                        aceptaEfectivo: datos.aceptaEfectivo,
+                        instruccionesPagoLocal:
+                            datos.instruccionesPagoLocal.trim() || null,
                     },
                 });
             } catch (error) {
@@ -2380,6 +2616,8 @@ export const createMarketplaceService = (
                         select: {
                             tiendaActiva: true,
                             tiendaSlug: true,
+                            aceptaTransferencia: true,
+                            aceptaEfectivo: true,
                         },
                     },
                 },
@@ -2418,9 +2656,13 @@ export const createMarketplaceService = (
                     "configurar la dirección pública de la tienda",
                 );
             }
-            if (!paypal.configurado) {
+            if (
+                !paypal.configurado &&
+                !productoExistente.empresa.aceptaTransferencia &&
+                !productoExistente.empresa.aceptaEfectivo
+            ) {
                 requisitosPendientes.push(
-                    "configurar el cobro centralizado con PayPal",
+                    "configurar PayPal o un método de pago local",
                 );
             }
             if (!productoExistente.activo) {
@@ -2694,6 +2936,118 @@ export const createMarketplaceService = (
                 empresaId,
                 usuarioId,
             );
+        },
+
+        /**
+         * Confirma manualmente el pago de un pedido con método local
+         * (transferencia o efectivo). Ejecuta la misma confirmación que la
+         * captura de PayPal: descuenta stock, crea la venta, los asientos
+         * contables y la factura.
+         */
+        async confirmarPagoLocal(empresaId, pedidoId, usuarioId) {
+            const pedidoPrevio = await prisma.pedidoMarketplace.findFirst({
+                where: { id: pedidoId, empresaId },
+                select: {
+                    estado: true,
+                    metodoPago: true,
+                    expiraEn: true,
+                },
+            });
+            if (!pedidoPrevio) {
+                throw new AppError(
+                    "PEDIDO_NO_ENCONTRADO",
+                    "El pedido no existe en esta empresa.",
+                    404,
+                );
+            }
+            if (pedidoPrevio.metodoPago === MetodoPago.PAYPAL) {
+                throw new AppError(
+                    "METODO_PAGO_INVALIDO",
+                    "Este pedido se confirma automáticamente con PayPal.",
+                    409,
+                );
+            }
+            if (
+                pedidoPrevio.estado === EstadoPedidoMarketplace.CANCELADO ||
+                pedidoPrevio.estado === EstadoPedidoMarketplace.PAGO_RECHAZADO
+            ) {
+                throw new AppError(
+                    "ESTADO_PEDIDO_INVALIDO",
+                    "El pedido ya no está pendiente de pago.",
+                    409,
+                );
+            }
+            if (
+                pedidoPrevio.estado !== EstadoPedidoMarketplace.PENDIENTE_PAGO
+            ) {
+                return pedidoPrevio.estado;
+            }
+            if (pedidoPrevio.expiraEn.getTime() <= Date.now()) {
+                await liberarReservaPedido(
+                    pedidoId,
+                    EstadoPedidoMarketplace.CANCELADO,
+                );
+                return EstadoPedidoMarketplace.CANCELADO;
+            }
+
+            const metodo =
+                pedidoPrevio.metodoPago === MetodoPago.TRANSFERENCIA
+                    ? "transferencia"
+                    : "efectivo";
+            await confirmarVentaDePedido(pedidoId, empresaId, {
+                metodoPago: pedidoPrevio.metodoPago,
+                detalleEvento: `Pago ${metodo} confirmado por el vendedor.`,
+                observacionesEvento: usuarioId
+                    ? `Confirmado manualmente por el usuario ${usuarioId}.`
+                    : undefined,
+            });
+            return EstadoPedidoMarketplace.PAGO_CONFIRMADO;
+        },
+
+        /**
+         * Rechaza el pago de un pedido local que sigue pendiente: libera la
+         * reserva de stock y cancela el pedido con evento en el historial.
+         */
+        async rechazarPagoLocal(empresaId, pedidoId, usuarioId, motivo) {
+            const pedidoPrevio = await prisma.pedidoMarketplace.findFirst({
+                where: { id: pedidoId, empresaId },
+                select: { estado: true, metodoPago: true },
+            });
+            if (!pedidoPrevio) {
+                throw new AppError(
+                    "PEDIDO_NO_ENCONTRADO",
+                    "El pedido no existe en esta empresa.",
+                    404,
+                );
+            }
+            if (pedidoPrevio.metodoPago === MetodoPago.PAYPAL) {
+                throw new AppError(
+                    "METODO_PAGO_INVALIDO",
+                    "Los pedidos de PayPal no se rechazan manualmente.",
+                    409,
+                );
+            }
+            if (
+                pedidoPrevio.estado !== EstadoPedidoMarketplace.PENDIENTE_PAGO
+            ) {
+                return pedidoPrevio.estado;
+            }
+
+            await liberarReservaPedido(
+                pedidoId,
+                EstadoPedidoMarketplace.CANCELADO,
+            );
+            await prisma.seguimientoPedido.create({
+                data: {
+                    pedidoId,
+                    estado: EstadoPedidoMarketplace.CANCELADO,
+                    detalle:
+                        "El vendedor no pudo confirmar el pago; el pedido se canceló y las existencias se liberaron.",
+                    observaciones: motivo?.trim() || null,
+                    usuarioId: usuarioId ?? null,
+                },
+            });
+            return EstadoPedidoMarketplace.CANCELADO;
         },
         liberarPedidosVencidos,
     };

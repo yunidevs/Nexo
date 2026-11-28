@@ -6,6 +6,15 @@ import {
     type PrismaClient,
 } from "@prisma/client";
 import { AppError } from "../../errors/app-error.js";
+import {
+    contabilizarCancelacionVenta,
+    contabilizarVenta,
+} from "../contabilidad/contabilidad.service.js";
+import {
+    anularFacturaDeVenta,
+    emitirFactura,
+} from "../facturacion/facturacion.service.js";
+import { intentarTimbradoFactura } from "../fiscal/timbrado.service.js";
 
 export interface FiltrosVentas {
     empresaId: string;
@@ -86,17 +95,41 @@ export type VentaPublica = Prisma.VentaGetPayload<{
 const ventaNotFound = () =>
     new AppError("VENTA_NO_ENCONTRADA", "La venta no existe.", 404);
 
-const calcularTotal = (
-    subtotal: Prisma.Decimal,
+const calcularImpuestos = (
+    detalles: {
+        subtotal: Prisma.Decimal;
+        tasaIva: Prisma.Decimal | null;
+    }[],
     descuento: Prisma.Decimal,
-    tasaImpuesto: Prisma.Decimal,
+    tasaPorDefecto: Prisma.Decimal,
 ) => {
+    const subtotal = detalles.reduce(
+        (suma, detalle) => suma.add(detalle.subtotal),
+        new Prisma.Decimal(0),
+    );
     const baseImponible = subtotal.sub(descuento);
-    const impuesto = baseImponible
-        .mul(tasaImpuesto)
-        .div(100)
-        .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
-    return { impuesto, total: baseImponible.add(impuesto) };
+    let impuesto = new Prisma.Decimal(0);
+    const lineas = detalles.map((detalle) => {
+        const tasa = detalle.tasaIva ?? tasaPorDefecto;
+        // El descuento se prorratea por línea sobre su base imponible.
+        const proporcion = subtotal.isZero()
+            ? new Prisma.Decimal(0)
+            : detalle.subtotal.div(subtotal);
+        const neto = detalle.subtotal.sub(descuento.mul(proporcion));
+        const impuestoLinea = neto
+            .mul(tasa)
+            .div(100)
+            .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
+        impuesto = impuesto.add(impuestoLinea);
+        return { ...detalle, tasaIva: tasa, impuesto: impuestoLinea };
+    });
+    const tasaEfectiva = baseImponible.isZero()
+        ? new Prisma.Decimal(0)
+        : impuesto
+              .div(baseImponible)
+              .mul(100)
+              .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
+    return { lineas, impuesto, tasaEfectiva, total: baseImponible.add(impuesto) };
 };
 
 const listarVentas = async (prisma: PrismaClient, filtros: FiltrosVentas) => {
@@ -165,6 +198,7 @@ const crearVenta = async (
                 precioVenta: true,
                 stock: true,
                 stockReservado: true,
+                tasaIva: true,
             },
         });
         if (productos.length !== new Set(idsProductos).size) {
@@ -218,8 +252,11 @@ const crearVenta = async (
                 400,
             );
         }
-        const { impuesto, total } = calcularTotal(
-            subtotal,
+        const { lineas, impuesto, tasaEfectiva, total } = calcularImpuestos(
+            detalles.map((detalle) => ({
+                subtotal: detalle.subtotal,
+                tasaIva: detalle.producto.tasaIva,
+            })),
             descuento,
             empresa.tasaImpuesto,
         );
@@ -297,15 +334,17 @@ const crearVenta = async (
                 subtotal,
                 descuento,
                 costoEnvio,
-                tasaImpuesto: empresa.tasaImpuesto,
+                tasaImpuesto: tasaEfectiva,
                 impuesto,
                 total: totalConEnvio,
                 detalles: {
-                    create: detalles.map((detalle) => ({
+                    create: detalles.map((detalle, indice) => ({
                         productoId: detalle.producto.id,
                         cantidad: detalle.cantidad,
                         precioUnitario: detalle.precioUnitario,
                         subtotal: detalle.subtotal,
+                        tasaIva: lineas[indice]?.tasaIva ?? null,
+                        impuesto: lineas[indice]?.impuesto ?? null,
                     })),
                 },
                 ...(datos.pagoInicial
@@ -324,6 +363,11 @@ const crearVenta = async (
             },
             select: { id: true },
         });
+
+        // Asientos contables de la venta y del pago inicial (idempotente).
+        await contabilizarVenta(tx, venta.id);
+        // Factura fiscal con numeración correlativa por empresa.
+        await emitirFactura(tx, venta.id);
 
         return tx.venta.findUniqueOrThrow({
             where: { id: venta.id },
@@ -382,6 +426,8 @@ const registrarPago = async (
                 monto,
             },
         });
+        // Asiento del pago (la venta ya contabilizada se omite por idempotencia).
+        await contabilizarVenta(tx, venta.id);
         return tx.venta.findUniqueOrThrow({
             where: { id: venta.id },
             select: camposVenta,
@@ -500,6 +546,11 @@ const cancelarVenta = async (
             });
         }
 
+        // Reversa contable de la venta y sus pagos (idempotente).
+        await contabilizarCancelacionVenta(tx, venta.id);
+        // La factura emitida queda anulada (se conserva por trazabilidad).
+        await anularFacturaDeVenta(tx, venta.id);
+
         return tx.venta.findUniqueOrThrow({
             where: { id: venta.id },
             select: camposVenta,
@@ -528,8 +579,22 @@ export interface SalesService {
 
 export const createSalesService = (prisma: PrismaClient): SalesService => ({
     listar: (filtros) => listarVentas(prisma, filtros),
-    crear: (empresaId, usuarioId, datos) =>
-        crearVenta(prisma, empresaId, usuarioId, datos),
+    crear: async (empresaId, usuarioId, datos) => {
+        const venta = await crearVenta(prisma, empresaId, usuarioId, datos);
+        // Timbrado fiscal post-commit (best-effort, nunca bloquea la venta).
+        try {
+            const factura = await prisma.factura.findUnique({
+                where: { ventaId: venta.id },
+                select: { id: true },
+            });
+            if (factura) {
+                intentarTimbradoFactura(prisma, empresaId, factura.id);
+            }
+        } catch {
+            // El timbrado es best-effort; la factura queda PENDIENTE.
+        }
+        return venta;
+    },
     registrarPago: (empresaId, usuarioId, ventaId, datos) =>
         registrarPago(prisma, empresaId, usuarioId, ventaId, datos),
     cancelar: (empresaId, usuarioId, ventaId) =>

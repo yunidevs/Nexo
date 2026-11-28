@@ -34,12 +34,22 @@ const precio = z
         "El valor admite hasta dos decimales.",
     );
 
+const tasaIvaSchema = z
+    .number()
+    .min(0)
+    .max(100)
+    .refine(
+        (valor) => Math.abs(valor * 100 - Math.round(valor * 100)) < 1e-8,
+        "La tasa de IVA admite hasta dos decimales.",
+    );
+
 const createProductSchema = z
     .object({
         sku: z.string().trim().min(1).max(80).transform((valor) => valor.toUpperCase()),
         nombre: z.string().trim().min(2).max(120),
         precioVenta: precio,
         costo: precio,
+        tasaIva: tasaIvaSchema.nullable().optional(),
         stockMinimo: z.number().int().min(0).max(2_147_483_647),
         categoria: campoTextoOpcional(100).optional(),
         imagenUrl: imagenOpcional.optional(),
@@ -52,6 +62,7 @@ const updateProductSchema = z
         nombre: z.string().trim().min(2).max(120).optional(),
         precioVenta: precio.optional(),
         costo: precio.optional(),
+        tasaIva: tasaIvaSchema.nullable().optional(),
         stockMinimo: z.number().int().min(0).max(2_147_483_647).optional(),
         categoria: campoTextoOpcional(100).optional(),
         imagenUrl: imagenOpcional.optional(),

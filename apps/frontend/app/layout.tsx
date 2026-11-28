@@ -19,12 +19,20 @@ const cormorant = Cormorant_Garamond({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
+  ),
   title: {
     default: "Nexo ERP",
     template: "%s | Nexo ERP",
   },
   description:
     "Gestiona clientes, productos, inventario, ventas y operaciones de tu empresa desde Nexo ERP.",
+  openGraph: {
+    siteName: "Nexo ERP",
+    type: "website",
+    locale: "es_UY",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

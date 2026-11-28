@@ -1,9 +1,7 @@
-"use client";
-
+import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { useEffect, useState } from "react";
 import { iconoCategoria } from "@/app/components/marketplace/icono-categoria";
 import { imagenCategoria } from "@/app/components/marketplace/imagen-categoria";
 import {
@@ -16,53 +14,38 @@ import { apiRequest } from "@/app/lib/api";
 import {
     construirConsultaCatalogo,
     esCategoriasPublicas,
+    esObjeto,
     type CategoriaPublica,
 } from "@/app/lib/marketplace";
 
-export default function PaginaCategoriasMarketplace() {
-    const [categorias, setCategorias] = useState<CategoriaPublica[] | null>(
-        null,
-    );
-    const [error, setError] = useState("");
+export const metadata: Metadata = {
+    title: "Categorías",
+    description:
+        "Explorá el catálogo de Nexo Marketplace por categorías de productos.",
+};
 
-    useEffect(() => {
-        let cancelada = false;
-        async function cargarCategorias() {
-            try {
-                const datos = await apiRequest(
-                    "/marketplace/catalogo/categorias",
-                );
-                if (cancelada) return;
-                if (
-                    typeof datos === "object" &&
-                    datos !== null &&
-                    esCategoriasPublicas(
-                        (datos as { categorias?: unknown }).categorias,
-                    )
-                ) {
-                    setCategorias(
-                        (datos as { categorias: CategoriaPublica[] })
-                            .categorias,
-                    );
-                } else {
-                    throw new Error(
-                        "La API devolvió las categorías con un formato no válido.",
-                    );
-                }
-            } catch (errorCarga) {
-                if (cancelada) return;
-                setError(
-                    errorCarga instanceof Error
-                        ? errorCarga.message
-                        : "No se pudo cargar el catálogo.",
-                );
-            }
+export default async function PaginaCategoriasMarketplace() {
+    let categorias: CategoriaPublica[] = [];
+    let error = "";
+
+    try {
+        const datos = await apiRequest("/marketplace/catalogo/categorias");
+        if (
+            esObjeto(datos) &&
+            esCategoriasPublicas(datos.categorias)
+        ) {
+            categorias = datos.categorias;
+        } else {
+            throw new Error(
+                "La API devolvió las categorías con un formato no válido.",
+            );
         }
-        void cargarCategorias();
-        return () => {
-            cancelada = true;
-        };
-    }, []);
+    } catch (errorCarga) {
+        error =
+            errorCarga instanceof Error
+                ? errorCarga.message
+                : "No se pudo cargar el catálogo.";
+    }
 
     return (
         <main>
@@ -107,21 +90,7 @@ export default function PaginaCategoriasMarketplace() {
                     </p>
                 ) : null}
 
-                {categorias === null && !error ? (
-                    <div
-                        aria-hidden="true"
-                        className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4"
-                    >
-                        {Array.from({ length: 8 }).map((_, indice) => (
-                            <div
-                                key={indice}
-                                className="h-44 animate-pulse rounded-[16px] border border-mp-border bg-mp-warm"
-                            />
-                        ))}
-                    </div>
-                ) : null}
-
-                {categorias && categorias.length > 0 ? (
+                {categorias.length > 0 ? (
                     <ul className="mp-cuadricula grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
                         {categorias.map((categoria) => {
                             const Icono = iconoCategoria(categoria.nombre);
@@ -186,7 +155,7 @@ export default function PaginaCategoriasMarketplace() {
                             );
                         })}
                     </ul>
-                ) : categorias && categorias.length === 0 ? (
+                ) : !error ? (
                     <div className="rounded-[16px] border border-mp-border bg-mp-elevated px-6 py-14 text-center">
                         <h2 className="font-serif text-[1.35rem] text-mp-primary">
                             Todavía no hay categorías publicadas

@@ -8,6 +8,7 @@ export interface DatosCrearProducto {
     precioVenta: number;
     costo: number;
     stockMinimo: number;
+    tasaIva?: number | null | undefined;
     categoria?: string | null | undefined;
     imagenUrl?: string | null | undefined;
 }
@@ -28,6 +29,7 @@ const camposPublicos = {
     nombre: true,
     precioVenta: true,
     costo: true,
+    tasaIva: true,
     stockMinimo: true,
     categoria: true,
     imagenUrl: true,
@@ -193,6 +195,10 @@ export const crearProducto = async (
                 nombre: datos.nombre,
                 precioVenta: new Prisma.Decimal(datos.precioVenta),
                 costo: new Prisma.Decimal(datos.costo),
+                tasaIva:
+                    datos.tasaIva === undefined || datos.tasaIva === null
+                        ? null
+                        : new Prisma.Decimal(datos.tasaIva),
                 stockMinimo: datos.stockMinimo,
                 categoria: datos.categoria ?? null,
                 imagenUrl: datos.imagenUrl ?? null,
@@ -230,6 +236,11 @@ export const actualizarProducto = async (
         datosPersistencia.precioVenta = new Prisma.Decimal(datos.precioVenta);
     if (datos.costo !== undefined)
         datosPersistencia.costo = new Prisma.Decimal(datos.costo);
+    if (datos.tasaIva !== undefined)
+        datosPersistencia.tasaIva =
+            datos.tasaIva === null
+                ? null
+                : new Prisma.Decimal(datos.tasaIva);
     if (datos.stockMinimo !== undefined)
         datosPersistencia.stockMinimo = datos.stockMinimo;
     if (datos.categoria !== undefined)

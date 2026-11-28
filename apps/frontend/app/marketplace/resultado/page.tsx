@@ -27,6 +27,7 @@ interface PedidoPublico {
     estado: EstadoPedido;
     total: string | number;
     tienda: string;
+    metodoPago?: string;
     creadaEn: string;
     trackingUrl?: string;
 }
@@ -62,6 +63,8 @@ function esPedidoPublico(valor: unknown): valor is PedidoPublico {
         (typeof valor.total === "number" ||
             typeof valor.total === "string") &&
         typeof valor.tienda === "string" &&
+        (typeof valor.metodoPago === "string" ||
+            valor.metodoPago === undefined) &&
         typeof valor.creadaEn === "string"
     );
 }
@@ -195,9 +198,10 @@ export default function ResultadoMarketplacePage() {
                         </dl>
                         {pedido.estado === "PENDIENTE_PAGO" && (
                             <p className="mt-4 text-xs leading-5 text-mp-text-soft">
-                                PayPal puede tardar unos instantes en
-                                confirmar el pago. Actualiza el estado antes de
-                                cerrar esta página.
+                                {pedido.metodoPago === "PAYPAL" ||
+                                !pedido.metodoPago
+                                    ? "PayPal puede tardar unos instantes en confirmar el pago. Actualiza el estado antes de cerrar esta página."
+                                    : "El vendedor confirmará tu pago. Te avisaremos cuando el pedido pase a preparación; puedes cerrar esta página y seguirlo desde tu cuenta."}
                             </p>
                         )}
                     </>

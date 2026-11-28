@@ -18,6 +18,9 @@ interface ConfiguracionMarketplace {
     costoEnvio: number | string;
     paypalConfigurado: boolean;
     comisionPorcentaje: number | string;
+    aceptaTransferencia: boolean;
+    aceptaEfectivo: boolean;
+    instruccionesPagoLocal: string | null;
 }
 
 interface EstadoConexionTienda {
@@ -45,7 +48,14 @@ function esConfiguracionMarketplace(
         typeof valor.paypalConfigurado === "boolean" &&
         "comisionPorcentaje" in valor &&
         (typeof valor.comisionPorcentaje === "number" ||
-            typeof valor.comisionPorcentaje === "string")
+            typeof valor.comisionPorcentaje === "string") &&
+        "aceptaTransferencia" in valor &&
+        typeof valor.aceptaTransferencia === "boolean" &&
+        "aceptaEfectivo" in valor &&
+        typeof valor.aceptaEfectivo === "boolean" &&
+        "instruccionesPagoLocal" in valor &&
+        (typeof valor.instruccionesPagoLocal === "string" ||
+            valor.instruccionesPagoLocal === null)
     );
 }
 
@@ -75,6 +85,9 @@ export function MarketplaceSettings({
     const [tiendaActiva, setTiendaActiva] = useState(false);
     const [slug, setSlug] = useState("");
     const [costoEnvio, setCostoEnvio] = useState("0");
+    const [aceptaTransferencia, setAceptaTransferencia] = useState(false);
+    const [aceptaEfectivo, setAceptaEfectivo] = useState(false);
+    const [instruccionesPago, setInstruccionesPago] = useState("");
     const [cargando, setCargando] = useState(true);
     const [guardando, setGuardando] = useState(false);
     const [error, setError] = useState("");
@@ -89,6 +102,11 @@ export function MarketplaceSettings({
         setTiendaActiva(nuevo.configuracion.tiendaActiva);
         setSlug(nuevo.configuracion.tiendaSlug ?? "");
         setCostoEnvio(String(nuevo.configuracion.costoEnvio));
+        setAceptaTransferencia(nuevo.configuracion.aceptaTransferencia);
+        setAceptaEfectivo(nuevo.configuracion.aceptaEfectivo);
+        setInstruccionesPago(
+            nuevo.configuracion.instruccionesPagoLocal ?? "",
+        );
     }, []);
 
     const recargar = useCallback(async () => {
@@ -148,6 +166,9 @@ export function MarketplaceSettings({
                 activa: tiendaActiva,
                 slug: slug.trim().toLowerCase(),
                 costoEnvio: Number(costoEnvio),
+                aceptaTransferencia,
+                aceptaEfectivo,
+                instruccionesPagoLocal: instruccionesPago,
             });
             if (
                 typeof resultado !== "object" ||
@@ -163,6 +184,9 @@ export function MarketplaceSettings({
             setConfiguracion(guardada);
             setSlug(guardada.tiendaSlug ?? "");
             setTiendaActiva(guardada.tiendaActiva);
+            setAceptaTransferencia(guardada.aceptaTransferencia);
+            setAceptaEfectivo(guardada.aceptaEfectivo);
+            setInstruccionesPago(guardada.instruccionesPagoLocal ?? "");
             setMensaje("La configuración de la tienda se guardó.");
             // El estado de conexión puede haber cambiado con el guardado.
             await recargar();
@@ -247,9 +271,10 @@ export function MarketplaceSettings({
                         Tienda en el marketplace
                     </h2>
                     <p className="mt-1 text-sm leading-6 text-slate-400">
-                        Publica productos para compradores y recibe los pagos
-                        mediante PayPal. La comisión de plataforma actual
-                        es {configuracion?.comisionPorcentaje ?? 2}%.
+                        Publica productos para compradores y elige cómo
+                        cobrar: PayPal, transferencia o efectivo contra
+                        entrega. La comisión de plataforma actual es{" "}
+                        {configuracion?.comisionPorcentaje ?? 2}%.
                     </p>
                 </div>
             </div>
@@ -415,6 +440,51 @@ export function MarketplaceSettings({
                                 El vendedor coordina y realiza la entrega.
                             </span>
                         </label>
+                        <label className="flex items-center gap-3 text-sm text-slate-300 sm:col-span-1">
+                            <input
+                                type="checkbox"
+                                checked={aceptaTransferencia}
+                                onChange={(evento) =>
+                                    setAceptaTransferencia(evento.target.checked)
+                                }
+                                disabled={!esAdministrador || guardando}
+                                className="size-4 accent-indigo-500"
+                            />
+                            Aceptar transferencia
+                        </label>
+                        <label className="flex items-center gap-3 text-sm text-slate-300 sm:col-span-1">
+                            <input
+                                type="checkbox"
+                                checked={aceptaEfectivo}
+                                onChange={(evento) =>
+                                    setAceptaEfectivo(evento.target.checked)
+                                }
+                                disabled={!esAdministrador || guardando}
+                                className="size-4 accent-indigo-500"
+                            />
+                            Aceptar efectivo contra entrega
+                        </label>
+                        {(aceptaTransferencia || aceptaEfectivo) && (
+                            <label className="grid gap-2 text-sm text-slate-300 sm:col-span-2">
+                                Instrucciones de pago
+                                <textarea
+                                    maxLength={1000}
+                                    rows={3}
+                                    value={instruccionesPago}
+                                    onChange={(evento) =>
+                                        setInstruccionesPago(evento.target.value)
+                                    }
+                                    disabled={!esAdministrador || guardando}
+                                    placeholder="Ej.: Transferí a Banco X, cuenta 123, titular Tu Empresa. Enviá el comprobante por WhatsApp."
+                                    className="rounded-lg border border-white/10 bg-background px-3 py-2.5 text-sm text-foreground outline-none focus:border-indigo-400/70 disabled:opacity-60"
+                                />
+                                <span className="text-xs text-slate-500">
+                                    El comprador las ve al elegir un método de
+                                    pago local. Incluí CBU/CVU, banco o cómo
+                                    coordinar el efectivo.
+                                </span>
+                            </label>
+                        )}
                         <label className="flex items-center gap-3 text-sm text-slate-300 sm:col-span-2">
                             <input
                                 type="checkbox"
@@ -426,6 +496,8 @@ export function MarketplaceSettings({
                                     !esAdministrador ||
                                     guardando ||
                                     (!configuracion.paypalConfigurado &&
+                                        !aceptaTransferencia &&
+                                        !aceptaEfectivo &&
                                         !tiendaActiva)
                                 }
                                 className="size-4 accent-indigo-500"

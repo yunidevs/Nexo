@@ -74,6 +74,9 @@ import {
     type ClienteCuentaService,
 } from "./modules/cuenta-cliente/cuenta-cliente.service.js";
 import { createClienteCuentaRoutes } from "./routes/cuenta-cliente.routes.js";
+import { createContabilidadRoutes } from "./routes/contabilidad.routes.js";
+import { createCxcCxpRoutes } from "./routes/cxc-cxp.routes.js";
+import { createFacturacionRoutes } from "./routes/facturacion.routes.js";
 
 /**
  * Dependencias inyectables de la aplicación. Todas son opcionales: si no se
@@ -266,6 +269,18 @@ export const createApp = (deps: AppDependencies = {}) => {
     app.use(
         "/api/cuenta-clientes",
         createClienteCuentaRoutes(config, clienteCuentaService),
+    );
+    app.use(
+        "/api/contabilidad",
+        createContabilidadRoutes(config, authService),
+    );
+    app.use(
+        "/api/facturas",
+        createFacturacionRoutes(config, authService),
+    );
+    app.use(
+        "/api/cxc-cxp",
+        createCxcCxpRoutes(config, authService),
     );
 
     // Ruta no encontrada

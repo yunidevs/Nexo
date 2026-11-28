@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowLeft, LoaderCircle } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useCarrito, type LineaCarrito } from "@/app/components/marketplace/carrito";
 import { apiRequest } from "@/app/lib/api";
@@ -9,6 +10,30 @@ import {
     esTiendaMarketplace,
     formatearImporte,
 } from "@/app/lib/marketplace";
+
+type MetodoPagoCheckout = "PAYPAL" | "TRANSFERENCIA" | "EFECTIVO";
+
+const METODOS_PAGO: Array<{
+    valor: MetodoPagoCheckout;
+    nombre: string;
+    descripcion: string;
+}> = [
+    {
+        valor: "PAYPAL",
+        nombre: "PayPal",
+        descripcion: "Tarjeta o cuenta PayPal. Pago inmediato y protegido.",
+    },
+    {
+        valor: "TRANSFERENCIA",
+        nombre: "Transferencia",
+        descripcion: "El vendedor confirma la recepción del dinero.",
+    },
+    {
+        valor: "EFECTIVO",
+        nombre: "Efectivo",
+        descripcion: "Pagás al recibir el pedido.",
+    },
+];
 
 interface FormularioCheckoutProps {
     tiendaSlug: string;
@@ -47,9 +72,17 @@ export function FormularioCheckout({
     onPagoIniciado,
 }: FormularioCheckoutProps) {
     const { limpiarTienda } = useCarrito();
+    const router = useRouter();
     const [tasaImpuesto, setTasaImpuesto] = useState<number | null>(null);
     const [costoEnvio, setCostoEnvio] = useState<number | null>(null);
     const [comision, setComision] = useState<number | null>(null);
+    const [paypalHabilitado, setPaypalHabilitado] = useState(false);
+    const [aceptaTransferencia, setAceptaTransferencia] = useState(false);
+    const [aceptaEfectivo, setAceptaEfectivo] = useState(false);
+    const [instruccionesPago, setInstruccionesPago] = useState<string | null>(
+        null,
+    );
+    const [metodoPago, setMetodoPago] = useState<MetodoPagoCheckout>("PAYPAL");
     const [errorTienda, setErrorTienda] = useState("");
     const [comprador, setComprador] = useState(compradorInicial);
     const [pagando, setPagando] = useState(false);
@@ -96,6 +129,20 @@ export function FormularioCheckout({
                     setTasaImpuesto(Number(tienda.tasaImpuesto));
                     setCostoEnvio(Number(tienda.costoEnvio));
                     setComision(Number(tienda.comisionPorcentaje));
+                    setPaypalHabilitado(tienda.paypalHabilitado);
+                    setAceptaTransferencia(tienda.aceptaTransferencia);
+                    setAceptaEfectivo(tienda.aceptaEfectivo);
+                    setInstruccionesPago(tienda.instruccionesPagoLocal);
+                    const primeroDisponible = tienda.paypalHabilitado
+                        ? "PAYPAL"
+                        : tienda.aceptaTransferencia
+                          ? "TRANSFERENCIA"
+                          : tienda.aceptaEfectivo
+                            ? "EFECTIVO"
+                            : null;
+                    if (primeroDisponible) {
+                        setMetodoPago(primeroDisponible);
+                    }
                 }
             } catch (error) {
                 if (!cancelada) {
@@ -130,9 +177,19 @@ export function FormularioCheckout({
             ? subtotal + impuesto + costoEnvio
             : null;
 
+    const metodosDisponibles = METODOS_PAGO.filter(({ valor }) =>
+        valor === "PAYPAL"
+            ? paypalHabilitado
+            : valor === "TRANSFERENCIA"
+              ? aceptaTransferencia
+              : aceptaEfectivo,
+    );
+    const esPagoLocal = metodoPago !== "PAYPAL";
+
     async function iniciarPago(evento: React.FormEvent<HTMLFormElement>) {
         evento.preventDefault();
-        if (total === null || lineas.length === 0) return;
+        if (total === null || lineas.length === 0 || !metodosDisponibles.length)
+            return;
         setPagando(true);
         setError("");
         try {
@@ -140,6 +197,7 @@ export function FormularioCheckout({
             const resultado = await apiRequest("/marketplace/checkout", "POST", {
                 tiendaSlug,
                 ...comprador,
+                metodoPago,
                 detalles: lineas.map((linea) => ({
                     productoId: linea.productoId,
                     cantidad: linea.cantidad,
@@ -148,21 +206,34 @@ export function FormularioCheckout({
             if (
                 typeof resultado !== "object" ||
                 resultado === null ||
-                typeof (resultado as { urlPago?: unknown }).urlPago !==
-                    "string" ||
+                !(
+                    typeof (resultado as { urlPago?: unknown }).urlPago ===
+                        "string" ||
+                    (resultado as { urlPago?: unknown }).urlPago === null
+                ) ||
                 typeof (resultado as { pedidoId?: unknown }).pedidoId !==
                     "string"
             ) {
                 throw new Error(
-                    "La API devolvió un enlace de pago no válido.",
+                    "La API devolvió una respuesta de pago no válida.",
                 );
             }
+            const { pedidoId, urlPago } = resultado as {
+                pedidoId: string;
+                urlPago: string | null;
+            };
             claveIdempotencia.current = null;
             limpiarTienda(tiendaSlug);
             onPagoIniciado();
-            window.location.assign(
-                (resultado as { urlPago: string }).urlPago,
-            );
+            if (urlPago) {
+                window.location.assign(urlPago);
+            } else {
+                // Pago local: no hay redirección externa; el pedido queda
+                // pendiente hasta que el vendedor confirme la recepción.
+                router.push(
+                    `/marketplace/resultado?pedido=${encodeURIComponent(pedidoId)}`,
+                );
+            }
         } catch (errorPago) {
             setError(
                 errorPago instanceof Error
@@ -354,6 +425,56 @@ export function FormularioCheckout({
                 </div>
             </div>
 
+            {metodosDisponibles.length > 0 && (
+                <fieldset className="mt-4">
+                    <legend className="text-xs font-medium text-mp-text-soft">
+                        Método de pago
+                    </legend>
+                    <div className="mt-2 grid gap-2">
+                        {metodosDisponibles.map((metodo) => (
+                            <label
+                                key={metodo.valor}
+                                className={`flex cursor-pointer items-start gap-2.5 rounded-[10px] border px-3 py-2.5 transition-colors ${
+                                    metodoPago === metodo.valor
+                                        ? "border-mp-primary/60 bg-mp-primary/10"
+                                        : "border-mp-border bg-mp-elevated hover:border-mp-primary/30"
+                                }`}
+                            >
+                                <input
+                                    type="radio"
+                                    name="metodo-pago"
+                                    value={metodo.valor}
+                                    checked={metodoPago === metodo.valor}
+                                    onChange={() =>
+                                        setMetodoPago(metodo.valor)
+                                    }
+                                    className="mt-0.5 size-4 accent-mp-primary"
+                                />
+                                <span>
+                                    <span className="block text-[13px] font-medium text-mp-text">
+                                        {metodo.nombre}
+                                    </span>
+                                    <span className="block text-[11px] text-mp-text-soft">
+                                        {metodo.descripcion}
+                                    </span>
+                                </span>
+                            </label>
+                        ))}
+                    </div>
+                    {esPagoLocal && instruccionesPago && (
+                        <p className="mt-2 whitespace-pre-line rounded-[9px] bg-mp-primary/10 px-3 py-2 text-[11px] leading-4 text-mp-primary">
+                            {instruccionesPago}
+                        </p>
+                    )}
+                    {esPagoLocal && (
+                        <p className="mt-2 text-[11px] leading-4 text-mp-text-soft">
+                            El pedido queda reservado hasta que el vendedor
+                            confirme el pago (hasta 72 horas).
+                        </p>
+                    )}
+                </fieldset>
+            )}
+
             {error ? (
                 <p role="alert" className="mt-2.5 text-xs text-mp-error">
                     {error}
@@ -362,17 +483,20 @@ export function FormularioCheckout({
 
             <button
                 type="submit"
-                disabled={pagando || total === null}
+                disabled={
+                    pagando || total === null || metodosDisponibles.length === 0
+                }
                 className="mt-3 inline-flex h-11 w-full items-center justify-center gap-2 rounded-[10px] bg-mp-primary px-4 text-[13px] font-semibold text-mp-on-accent transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-mp-primary-hover disabled:opacity-50"
             >
                 {pagando ? (
                     <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
                 ) : null}
-                Ir al checkout seguro
+                {esPagoLocal ? "Confirmar pedido" : "Ir al checkout seguro"}
             </button>
             <p className="mt-2 text-center text-[11px] leading-4 text-mp-text-soft">
-                Paga de forma segura en PayPal. Al confirmar, el pedido se
-                envía al vendedor.
+                {esPagoLocal
+                    ? "El vendedor coordinará el pago por fuera de la plataforma."
+                    : "Paga de forma segura en PayPal. Al confirmar, el pedido se envía al vendedor."}
             </p>
         </form>
     );

@@ -26,6 +26,7 @@ interface Producto {
     nombre: string;
     precioVenta: string | number;
     costo: string | number;
+    tasaIva: string | number | null;
     stockMinimo: number;
     categoria: string | null;
     imagenUrl: string | null;
@@ -52,6 +53,7 @@ interface FormularioProducto {
     nombre: string;
     precioVenta: string;
     costo: string;
+    tasaIva: string;
     stockMinimo: string;
     categoria: string;
     imagenUrl: string;
@@ -94,6 +96,7 @@ const formularioVacio: FormularioProducto = {
     nombre: "",
     precioVenta: "",
     costo: "",
+    tasaIva: "",
     stockMinimo: "0",
     categoria: "",
     imagenUrl: "",
@@ -114,6 +117,10 @@ function esProducto(valor: unknown): valor is Producto {
             typeof valor.precioVenta === "number") &&
         "costo" in valor &&
         (typeof valor.costo === "string" || typeof valor.costo === "number") &&
+        "tasaIva" in valor &&
+        (typeof valor.tasaIva === "string" ||
+            typeof valor.tasaIva === "number" ||
+            valor.tasaIva === null) &&
         "stockMinimo" in valor &&
         typeof valor.stockMinimo === "number" &&
         "categoria" in valor &&
@@ -375,6 +382,8 @@ export default function PaginaProductos() {
             nombre: producto.nombre,
             precioVenta: String(producto.precioVenta),
             costo: String(producto.costo),
+            tasaIva:
+                producto.tasaIva === null ? "" : String(producto.tasaIva),
             stockMinimo: String(producto.stockMinimo),
             categoria: producto.categoria ?? "",
             imagenUrl: producto.imagenUrl ?? "",
@@ -421,6 +430,10 @@ export default function PaginaProductos() {
             nombre: datosFormulario.nombre.trim(),
             precioVenta: Number(datosFormulario.precioVenta),
             costo: Number(datosFormulario.costo),
+            tasaIva:
+                datosFormulario.tasaIva === ""
+                    ? null
+                    : Number(datosFormulario.tasaIva),
             stockMinimo: Number(datosFormulario.stockMinimo),
             categoria: datosFormulario.categoria.trim(),
             imagenUrl: datosFormulario.imagenUrl.trim(),
@@ -1015,6 +1028,21 @@ export default function PaginaProductos() {
                                         }
                                         className="mt-1.5 h-10 w-full rounded-lg border border-white/10 bg-white/[0.03] px-3 text-foreground outline-none focus:border-indigo-400/70"
                                     />
+                                </label>
+                                <label className="text-sm text-slate-300">
+                                    Tasa de IVA (%)
+                                    <select
+                                        value={datosFormulario.tasaIva}
+                                        onChange={(evento) =>
+                                            actualizarCampo("tasaIva", evento.target.value)
+                                        }
+                                        className="mt-1.5 h-10 w-full rounded-lg border border-white/10 bg-surface px-3 text-foreground outline-none focus:border-indigo-400/70"
+                                    >
+                                        <option value="">General de la empresa</option>
+                                        <option value="0">0% (exento)</option>
+                                        <option value="10">10%</option>
+                                        <option value="22">22%</option>
+                                    </select>
                                 </label>
                                 <label className="text-sm text-slate-300">
                                     Stock mínimo

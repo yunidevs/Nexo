@@ -148,6 +148,16 @@ export function createMarketplaceRoutes(
         controller.actualizarEstadoPedido,
     );
     router.post(
+        "/gestion/pedidos/:id/confirmar-pago",
+        authorizeMarketplaceSeller,
+        controller.confirmarPagoLocal,
+    );
+    router.post(
+        "/gestion/pedidos/:id/rechazar-pago",
+        authorizeMarketplaceSeller,
+        controller.rechazarPagoLocal,
+    );
+    router.post(
         "/gestion/pedidos/:id/reembolsar",
         authorizeMarketplaceSeller,
         controller.reembolsarPedido,

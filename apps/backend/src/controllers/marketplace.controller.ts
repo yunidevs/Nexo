@@ -21,6 +21,9 @@ export const checkoutSchema = z
         direccion: z.string().trim().min(5).max(300),
         codigoPostal: z.string().trim().max(20).optional(),
         notaEntrega: z.string().trim().max(500).optional(),
+        metodoPago: z
+            .enum(["PAYPAL", "TRANSFERENCIA", "EFECTIVO"])
+            .optional(),
         detalles: z
             .array(
                 z
@@ -54,6 +57,9 @@ const tiendaSchema = z
                 (valor) => Math.abs(valor * 100 - Math.round(valor * 100)) < 1e-8,
                 "El costo de envío admite hasta dos decimales.",
             ),
+        aceptaTransferencia: z.boolean(),
+        aceptaEfectivo: z.boolean(),
+        instruccionesPagoLocal: z.string().trim().max(1000),
     })
     .strict();
 
@@ -397,10 +403,12 @@ export const createMarketplaceController = (
 
     const cancelarPedido: RequestHandler = async (req, res) => {
         const pedidoId = validateId(req.params.id);
+        // La orden de PayPal solo es obligatoria para pedidos PayPal; los
+        // pedidos con pago local se cancelan solo con su identificador.
         const orden = z
-            .object({ orden: z.string().regex(/^[A-Z0-9]{1,36}$/) })
+            .object({ orden: z.string().regex(/^[A-Z0-9]{1,36}$/).optional() })
             .strict()
-            .safeParse(req.body);
+            .safeParse(req.body ?? {});
         if (!orden.success) {
             throw new AppError(
                 "ORDEN_PAYPAL_INVALIDA",
@@ -408,7 +416,10 @@ export const createMarketplaceController = (
                 400,
             );
         }
-        const estado = await service.cancelarPedido(pedidoId, orden.data.orden);
+        const estado = await service.cancelarPedido(
+            pedidoId,
+            orden.data.orden ?? "",
+        );
         res.json({
             exito: true,
             datos: { id: pedidoId, estado },
@@ -447,6 +458,10 @@ export const createMarketplaceController = (
                 activa: resultado.data.activa,
                 slug: resultado.data.slug,
                 costoEnvio: resultado.data.costoEnvio,
+                aceptaTransferencia: resultado.data.aceptaTransferencia,
+                aceptaEfectivo: resultado.data.aceptaEfectivo,
+                instruccionesPagoLocal:
+                    resultado.data.instruccionesPagoLocal,
             },
         );
         res.json({
@@ -548,6 +563,55 @@ export const createMarketplaceController = (
         });
     };
 
+    const confirmarPagoLocal: RequestHandler = async (req, res) => {
+        const usuario = requireIdentity(req.usuario);
+        const id = validateId(req.params.id);
+        const estado = await service.confirmarPagoLocal(
+            usuario.empresaId,
+            id,
+            usuario.id,
+        );
+        res.json({
+            exito: true,
+            datos: { id, estado },
+            mensaje:
+                estado === "PAGO_CONFIRMADO"
+                    ? "El pago se confirmó y el pedido pasó a preparación."
+                    : "El pedido ya no está pendiente de pago.",
+        });
+    };
+
+    const rechazarPagoSchema = z
+        .object({ motivo: z.string().trim().max(500).optional() })
+        .strict();
+
+    const rechazarPagoLocal: RequestHandler = async (req, res) => {
+        const usuario = requireIdentity(req.usuario);
+        const id = validateId(req.params.id);
+        const resultado = rechazarPagoSchema.safeParse(req.body ?? {});
+        if (!resultado.success) {
+            throw new AppError(
+                "DATOS_INVALIDOS",
+                "El motivo del rechazo no es válido.",
+                400,
+            );
+        }
+        const estado = await service.rechazarPagoLocal(
+            usuario.empresaId,
+            id,
+            usuario.id,
+            resultado.data.motivo,
+        );
+        res.json({
+            exito: true,
+            datos: { id, estado },
+            mensaje:
+                estado === "CANCELADO"
+                    ? "El pago se rechazó y el pedido se canceló."
+                    : "El pedido ya no está pendiente de pago.",
+        });
+    };
+
     const reembolsarPedido: RequestHandler = async (req, res) => {
         const usuario = requireIdentity(req.usuario);
         const id = validateId(req.params.id);
@@ -588,6 +652,8 @@ export const createMarketplaceController = (
         publicarProducto,
         listarPedidos,
         actualizarEstadoPedido,
+        confirmarPagoLocal,
+        rechazarPagoLocal,
         reembolsarPedido,
     };
 };

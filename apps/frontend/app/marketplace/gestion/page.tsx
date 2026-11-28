@@ -57,10 +57,21 @@ interface PedidoMarketplace {
     costoEnvio: number | string;
     total: number | string;
     comision: number | string;
+    metodoPago: string;
     creadaEn: string;
     pagadaEn: string | null;
     detalles: DetallePedido[];
 }
+
+const etiquetasMetodoPago: Record<string, string> = {
+    PAYPAL: "PayPal",
+    TRANSFERENCIA: "Transferencia",
+    EFECTIVO: "Efectivo",
+    TARJETA: "Tarjeta",
+    OTRO: "Otro",
+    MERCADO_PAGO: "Mercado Pago",
+    DLOCAL_GO: "dLocal Go",
+};
 
 const estadosValidos: EstadoPedido[] = [
     "PENDIENTE_PAGO",
@@ -220,6 +231,7 @@ function esPedido(valor: unknown): valor is PedidoMarketplace {
             typeof valor.total === "string") &&
         (typeof valor.comision === "number" ||
             typeof valor.comision === "string") &&
+        typeof valor.metodoPago === "string" &&
         typeof valor.creadaEn === "string" &&
         (typeof valor.pagadaEn === "string" || valor.pagadaEn === null) &&
         Array.isArray(valor.detalles) &&
@@ -240,6 +252,8 @@ export default function GestionMarketplacePage() {
     const [cargando, setCargando] = useState(true);
     const [actualizandoId, setActualizandoId] = useState("");
     const [reembolsandoId, setReembolsandoId] = useState("");
+    const [confirmandoPagoId, setConfirmandoPagoId] = useState("");
+    const [rechazandoPagoId, setRechazandoPagoId] = useState("");
     const [error, setError] = useState("");
     const [mensaje, setMensaje] = useState("");
     const [observaciones, setObservaciones] = useState<Record<string, string>>(
@@ -354,6 +368,71 @@ export default function GestionMarketplacePage() {
         }
     }
 
+    async function confirmarPagoLocal(pedido: PedidoMarketplace) {
+        const confirmado = window.confirm(
+            "¿Confirmás que recibiste el pago de este pedido? Se descontará el stock, se registrará la venta y se emitirá la factura.",
+        );
+        if (!confirmado) return;
+
+        setConfirmandoPagoId(pedido.id);
+        setError("");
+        setMensaje("");
+        try {
+            await apiRequest(
+                `/marketplace/gestion/pedidos/${pedido.id}/confirmar-pago`,
+                "POST",
+            );
+            setMensaje("El pago se confirmó y el pedido pasó a preparación.");
+            setHistoriales((previos) => {
+                const siguientes = { ...previos };
+                delete siguientes[pedido.id];
+                return siguientes;
+            });
+            await cargar();
+        } catch (confirmacionError) {
+            setError(
+                confirmacionError instanceof Error
+                    ? confirmacionError.message
+                    : "No se pudo confirmar el pago.",
+            );
+        } finally {
+            setConfirmandoPagoId("");
+        }
+    }
+
+    async function rechazarPagoLocal(pedido: PedidoMarketplace) {
+        const motivo = window.prompt(
+            "Motivo del rechazo (opcional). El pedido se cancelará y las existencias se liberarán.",
+        );
+        if (motivo === null) return;
+
+        setRechazandoPagoId(pedido.id);
+        setError("");
+        setMensaje("");
+        try {
+            await apiRequest(
+                `/marketplace/gestion/pedidos/${pedido.id}/rechazar-pago`,
+                "POST",
+                motivo.trim() ? { motivo: motivo.trim() } : {},
+            );
+            setMensaje("El pago se rechazó y el pedido se canceló.");
+            setHistoriales((previos) => {
+                const siguientes = { ...previos };
+                delete siguientes[pedido.id];
+                return siguientes;
+            });
+            await cargar();
+        } catch (rechazoError) {
+            setError(
+                rechazoError instanceof Error
+                    ? rechazoError.message
+                    : "No se pudo rechazar el pago.",
+            );
+        } finally {
+            setRechazandoPagoId("");
+        }
+    }
+
     async function reembolsarPedido(pedido: PedidoMarketplace) {
         const confirmado = window.confirm(
             "Se devolverá el pago al comprador y las existencias volverán al inventario. ¿Deseas continuar?",
@@ -451,6 +530,11 @@ export default function GestionMarketplacePage() {
                                         <span className="rounded-full bg-indigo-400/10 px-2.5 py-1 text-[11px] font-medium text-indigo-200">
                                             {etiquetasEstado[pedido.estado]}
                                         </span>
+                                        <span className="rounded-full bg-slate-400/10 px-2.5 py-1 text-[11px] font-medium text-slate-300">
+                                            {etiquetasMetodoPago[
+                                                pedido.metodoPago
+                                            ] ?? pedido.metodoPago}
+                                        </span>
                                     </div>
                                     <p className="mt-1 text-xs text-slate-500">
                                         Pedido {pedido.id.slice(0, 8)} ·{" "}
@@ -527,6 +611,8 @@ export default function GestionMarketplacePage() {
                                 0) > 0 ||
                                 pedido.estado === "PAGO_CONFIRMADO" ||
                                 pedido.estado === "PREPARANDO" ||
+                                (pedido.estado === "PENDIENTE_PAGO" &&
+                                    pedido.metodoPago !== "PAYPAL") ||
                                 pedido.estado ===
                                     "REEMBOLSO_PENDIENTE") && (
                                 <div className="mt-5 space-y-3">
@@ -553,6 +639,57 @@ export default function GestionMarketplacePage() {
                                         />
                                     )}
                                     <div className="flex flex-wrap justify-end gap-2">
+                                    {pedido.estado === "PENDIENTE_PAGO" &&
+                                        pedido.metodoPago !== "PAYPAL" && (
+                                            <>
+                                                <button
+                                                    type="button"
+                                                    disabled={
+                                                        confirmandoPagoId ===
+                                                            pedido.id ||
+                                                        rechazandoPagoId ===
+                                                            pedido.id
+                                                    }
+                                                    onClick={() =>
+                                                        void confirmarPagoLocal(
+                                                            pedido,
+                                                        )
+                                                    }
+                                                    className="inline-flex h-10 items-center gap-2 rounded-lg bg-emerald-500 px-4 text-sm font-semibold text-white hover:bg-emerald-400 disabled:opacity-50"
+                                                >
+                                                    {confirmandoPagoId ===
+                                                    pedido.id ? (
+                                                        <LoaderCircle className="size-4 animate-spin" />
+                                                    ) : (
+                                                        <CheckCircle2 className="size-4" />
+                                                    )}
+                                                    Confirmar pago recibido
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    disabled={
+                                                        confirmandoPagoId ===
+                                                            pedido.id ||
+                                                        rechazandoPagoId ===
+                                                            pedido.id
+                                                    }
+                                                    onClick={() =>
+                                                        void rechazarPagoLocal(
+                                                            pedido,
+                                                        )
+                                                    }
+                                                    className="inline-flex h-10 items-center gap-2 rounded-lg border border-rose-400/20 px-4 text-sm font-medium text-rose-200 hover:bg-rose-400/[0.07] disabled:opacity-50"
+                                                >
+                                                    {rechazandoPagoId ===
+                                                    pedido.id ? (
+                                                        <LoaderCircle className="size-4 animate-spin" />
+                                                    ) : (
+                                                        <CircleAlert className="size-4" />
+                                                    )}
+                                                    Rechazar pago
+                                                </button>
+                                            </>
+                                        )}
                                     {(pedido.estado === "PAGO_CONFIRMADO" ||
                                         pedido.estado === "PREPARANDO" ||
                                         pedido.estado ===

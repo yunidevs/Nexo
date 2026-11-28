@@ -104,13 +104,8 @@ const MESES = ["Ene", "Mar", "May", "Jul", "Sep", "Nov"];
 export function DashboardPreview() {
     return (
         <div className="relative h-full w-full">
-            {/* Capa de profundidad: una lámina de lima asoma por detrás. */}
-            <div
-                aria-hidden="true"
-                className="absolute left-0 top-4 -bottom-3 -right-3 hidden rounded-[20px] bg-[#C9DD93] lg:block"
-            />
             <div className="relative flex h-full w-full overflow-hidden rounded-[18px] border border-[#25382A]/12 bg-[#FBFAF6] shadow-[0_42px_90px_-38px_rgba(37,56,42,.6)]">
-                <aside className="hidden w-[164px] shrink-0 flex-col bg-[#1E2C22] px-3 py-4 xl:flex">
+                <aside className="hidden w-41 shrink-0 flex-col bg-[#1E2C22] px-3 py-4 xl:flex">
                     <div className="mb-5 flex items-center gap-2 px-1.5">
                         <span className="grid size-6 place-items-center rounded-[7px] bg-[#D9E8A5] text-[#25382A]">
                             <LayoutDashboard
