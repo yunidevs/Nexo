@@ -104,11 +104,19 @@ const configSchema = z.object({
     TWILIO_AUTH_TOKEN: z.string().default(""),
     TWILIO_WHATSAPP_FROM: z.string().default(""),
     TWILIO_WEBHOOK_URL: z.string().url().or(z.literal("")).default(""),
+    // Entorno Twilio WhatsApp: "sandbox" usa las plantillas preaprobadas
+    // del Sandbox de Twilio; "production" usa plantillas de contenido
+    // personalizadas y aprobadas por Meta.
+    TWILIO_ENVIRONMENT: z.enum(["sandbox", "production"]).default("sandbox"),
     // ContentSid (HX…) de plantillas de contenido aprobadas en Twilio.
     // Twilio exige plantilla para mensajes iniciados por la empresa fuera
     // de la ventana de 24 h; sin ellas solo funcionan respuestas en sesión.
+    // En sandbox se usan TWILIO_SANDBOX_* (plantillas fijas de Twilio);
+    // en producción, TWILIO_*_TEMPLATE_SID (plantillas propias).
     TWILIO_NOTIFICATION_TEMPLATE_SID: z.string().default(""),
     TWILIO_OTP_TEMPLATE_SID: z.string().default(""),
+    TWILIO_SANDBOX_NOTIFICATION_TEMPLATE_SID: z.string().default(""),
+    TWILIO_SANDBOX_OTP_TEMPLATE_SID: z.string().default(""),
     // Proveedores de IA: claves globales de respaldo. La configuración por
     // empresa (guardada cifrada en BD) tiene prioridad sobre estas.
     GEMINI_API_KEY: z.string().default(""),
@@ -171,6 +179,9 @@ export type AppConfig = {
     twilioWebhookUrl: string;
     twilioNotificationTemplateSid: string;
     twilioOtpTemplateSid: string;
+    twilioEnvironment: "sandbox" | "production";
+    twilioSandboxNotificationTemplateSid: string;
+    twilioSandboxOtpTemplateSid: string;
     geminiApiKey: string;
     openrouterApiKey: string;
     ollamaBaseUrl: string;
@@ -227,6 +238,13 @@ export function loadConfig(
             env.TWILIO_NOTIFICATION_TEMPLATE_SID ?? ""
         ).trim(),
         TWILIO_OTP_TEMPLATE_SID: (env.TWILIO_OTP_TEMPLATE_SID ?? "").trim(),
+        TWILIO_ENVIRONMENT: env.TWILIO_ENVIRONMENT ?? "sandbox",
+        TWILIO_SANDBOX_NOTIFICATION_TEMPLATE_SID: (
+            env.TWILIO_SANDBOX_NOTIFICATION_TEMPLATE_SID ?? ""
+        ).trim(),
+        TWILIO_SANDBOX_OTP_TEMPLATE_SID: (
+            env.TWILIO_SANDBOX_OTP_TEMPLATE_SID ?? ""
+        ).trim(),
         GEMINI_API_KEY: (env.GEMINI_API_KEY ?? "").trim(),
         OPENROUTER_API_KEY: (env.OPENROUTER_API_KEY ?? "").trim(),
         OLLAMA_BASE_URL: (
@@ -281,6 +299,10 @@ export function loadConfig(
         twilioNotificationTemplateSid:
             result.data.TWILIO_NOTIFICATION_TEMPLATE_SID,
         twilioOtpTemplateSid: result.data.TWILIO_OTP_TEMPLATE_SID,
+        twilioEnvironment: result.data.TWILIO_ENVIRONMENT,
+        twilioSandboxNotificationTemplateSid:
+            result.data.TWILIO_SANDBOX_NOTIFICATION_TEMPLATE_SID,
+        twilioSandboxOtpTemplateSid: result.data.TWILIO_SANDBOX_OTP_TEMPLATE_SID,
         geminiApiKey: result.data.GEMINI_API_KEY,
         openrouterApiKey: result.data.OPENROUTER_API_KEY,
         ollamaBaseUrl: result.data.OLLAMA_BASE_URL.replace(/\/+$/, ""),

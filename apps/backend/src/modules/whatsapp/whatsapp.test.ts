@@ -42,6 +42,9 @@ const configBase: AppConfig = {
     twilioWebhookUrl: "https://demo.ngrok.io/api/whatsapp/webhook",
     twilioNotificationTemplateSid: "",
     twilioOtpTemplateSid: "",
+    twilioEnvironment: "sandbox",
+    twilioSandboxNotificationTemplateSid: "",
+    twilioSandboxOtpTemplateSid: "",
     geminiApiKey: "",
     openrouterApiKey: "",
     ollamaBaseUrl: "http://localhost:11434",
@@ -201,5 +204,96 @@ describe("Twilio: resolución de credenciales", () => {
             authToken: "token-empresa",
             whatsappFrom: "+59895000000",
         });
+    });
+});
+
+describe("Twilio: selección de plantillas por entorno", () => {
+    it("sandbox usa Verification Codes con 2 variables fijas", async () => {
+        const { plantillaOtpTwilio } = await import("./plantillas.js");
+        const plantilla = plantillaOtpTwilio(
+            {
+                ...configBase,
+                twilioEnvironment: "sandbox",
+                twilioSandboxOtpTemplateSid: "HXsandboxotp",
+            },
+            "123456",
+        );
+        assert.deepEqual(plantilla, {
+            contentSid: "HXsandboxotp",
+            contentVariables: ["NexoERP", "123456"],
+        });
+    });
+
+    it("sandbox usa Order Notifications con 4 variables fijas", async () => {
+        const { plantillaNotificacionTwilio } = await import(
+            "./plantillas.js"
+        );
+        const plantilla = plantillaNotificacionTwilio(
+            {
+                ...configBase,
+                twilioEnvironment: "sandbox",
+                twilioSandboxNotificationTemplateSid: "HXsandboxnotif",
+            },
+            "Tu pedido fue confirmado.",
+            { pedido: "#1024", entrega: "confirmado" },
+        );
+        assert.deepEqual(plantilla, {
+            contentSid: "HXsandboxnotif",
+            contentVariables: [
+                "NexoERP",
+                "#1024",
+                "confirmado",
+                "Tu pedido fue confirmado.",
+            ],
+        });
+    });
+
+    it("producción usa los ContentSid propios con una sola variable", async () => {
+        const { plantillaOtpTwilio, plantillaNotificacionTwilio } =
+            await import("./plantillas.js");
+        const configProd = {
+            ...configBase,
+            twilioEnvironment: "production" as const,
+            twilioOtpTemplateSid: "HXprodotp",
+            twilioNotificationTemplateSid: "HXprodnotif",
+        };
+        assert.deepEqual(plantillaOtpTwilio(configProd, "654321"), {
+            contentSid: "HXprodotp",
+            contentVariables: ["654321"],
+        });
+        assert.deepEqual(
+            plantillaNotificacionTwilio(configProd, "aviso"),
+            {
+                contentSid: "HXprodnotif",
+                contentVariables: ["aviso"],
+            },
+        );
+    });
+
+    it("devuelve null cuando el SID del entorno activo no está configurado", async () => {
+        const { plantillaOtpTwilio, plantillaNotificacionTwilio } =
+            await import("./plantillas.js");
+        // Sandbox sin SIDs sandbox: no reutiliza los de producción.
+        assert.equal(
+            plantillaOtpTwilio(
+                {
+                    ...configBase,
+                    twilioEnvironment: "sandbox",
+                    twilioOtpTemplateSid: "HXprodotp",
+                },
+                "1",
+            ),
+            null,
+        );
+        assert.equal(
+            plantillaNotificacionTwilio(
+                {
+                    ...configBase,
+                    twilioEnvironment: "production",
+                },
+                "x",
+            ),
+            null,
+        );
     });
 });

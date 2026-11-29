@@ -437,6 +437,10 @@ export function createAutomatizacionService(deps: DependenciasAutomatizacion) {
                         empresaId,
                         telefono: pedido.telefonoComprador,
                         texto: resumen,
+                        plantilla: {
+                            pedido: `#${pedido.id.slice(0, 8)}`,
+                            entrega: etiqueta,
+                        },
                     },
                 );
             } else if (configIa?.plantillaNotificacion && credenciales) {

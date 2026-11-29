@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { AppConfig } from "../../config.js";
 import { AppError } from "../../errors/app-error.js";
+import { plantillaOtpTwilio } from "../whatsapp/plantillas.js";
 import {
     credencialesTwilioDesdeEnv,
     enviarMensajeTwilio,
@@ -176,13 +177,15 @@ export function createWhatsappService(
                 const digitos = destino.replace(/\D/g, "");
                 const e164 = `+${digitos}`;
                 // Twilio exige plantilla de contenido para el OTP fuera de
-                // sesión; si está configurada se usa {{1}} = código.
-                if (config.twilioOtpTemplateSid) {
+                // sesión; el SID y las variables dependen del entorno
+                // (sandbox/production) — ver plantillas.ts.
+                const plantilla = plantillaOtpTwilio(config, codigo);
+                if (plantilla) {
                     await enviarMensajeTwilioTemplate(
                         twilio!,
                         e164,
-                        config.twilioOtpTemplateSid,
-                        [codigo],
+                        plantilla.contentSid,
+                        plantilla.contentVariables,
                     );
                 } else {
                     await enviarMensajeTwilio(

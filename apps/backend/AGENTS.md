@@ -20,9 +20,14 @@ Express 5 + TypeScript (ESM) + Prisma 6 + PostgreSQL. Tests: `npm test`
 - Envíos: texto libre solo dentro de la ventana de sesión de 24 h. Los
   mensajes iniciados por la empresa (OTP de verificación, notificaciones de
   pedido en `notificaciones.ts`) requieren Content Templates aprobados en
-  Twilio: configurar `TWILIO_OTP_TEMPLATE_SID` y
-  `TWILIO_NOTIFICATION_TEMPLATE_SID` en `.env` (ver `.env.example`). Sin
-  ellos Twilio responde 21654 "ContentSid Required".
+  Twilio (error 21654 si falta).
+- `TWILIO_ENVIRONMENT=sandbox|production` selecciona el juego de plantillas
+  (`modules/whatsapp/plantillas.ts`):
+  - sandbox → `TWILIO_SANDBOX_*_TEMPLATE_SID` con las variables FIJAS de las
+    plantillas preaprobadas del Sandbox (Verification Codes: 2 vars;
+    Order Notifications: 4 vars).
+  - production → `TWILIO_*_TEMPLATE_SID` con plantillas propias
+    (OTP {{1}}=código; notificación {{1}}=texto).
 - Normalización: teléfonos uruguayos con 0 inicial (`095…`) se corrigen a
   `+59895…` antes de enviar (`normalizarTelefonoE164` en `twilio.ts`).
 

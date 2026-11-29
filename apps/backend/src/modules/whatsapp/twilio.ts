@@ -171,13 +171,17 @@ export async function enviarMensajeTwilioTemplate(
     variables: string[] = [],
 ): Promise<MensajeTwilioEnviado> {
     const cliente = crearClienteTwilio(credenciales);
+    // Twilio espera un objeto JSON {"1": valor, "2": valor, ...}, no un
+    // array: con array las variables se ignoran y la plantilla sale con
+    // sus textos de ejemplo.
+    const contentVariables = Object.fromEntries(
+        variables.map((valor, indice) => [String(indice + 1), valor]),
+    );
     const mensaje = await cliente.messages.create({
         from: formatearDestinoTwilio(credenciales.whatsappFrom),
         to: formatearDestinoTwilio(destinoE164),
         contentSid,
-        ...(variables.length > 0
-            ? { contentVariables: JSON.stringify(variables) }
-            : {}),
+        ...(variables.length > 0 ? { contentVariables: JSON.stringify(contentVariables) } : {}),
     });
     return { sid: mensaje.sid, estado: mensaje.status };
 }

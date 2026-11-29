@@ -5,6 +5,7 @@ import {
     enviarTextoWhatsapp,
     type CredencialesWhatsappIa,
 } from "../ia/whatsapp-cloud.service.js";
+import { plantillaNotificacionTwilio } from "./plantillas.js";
 import {
     credencialesTwilioDesdeEnv,
     enviarMensajeTwilio,
@@ -145,6 +146,8 @@ export async function enviarNotificacionWhatsapp(
         empresaId: string | null;
         telefono: string;
         texto: string;
+        /** Datos extra para la plantilla de pedido del Sandbox. */
+        plantilla?: { pedido?: string; entrega?: string } | undefined;
     },
 ): Promise<ResultadoNotificacion | null> {
     const digitos = await resolverDigitosE164(
@@ -185,15 +188,21 @@ export async function enviarNotificacionWhatsapp(
     if (twilio) {
         const e164 = `+${digitos}`;
         // Twilio exige plantilla de contenido para mensajes iniciados por
-        // la empresa fuera de la ventana de 24 h (error 21654). Si hay un
-        // ContentSid configurado se usa; si no, se intenta texto libre
-        // (funciona dentro de la ventana de sesión).
-        if (deps.config.twilioNotificationTemplateSid) {
+        // la empresa fuera de la ventana de 24 h (error 21654). El SID y
+        // las variables dependen del entorno (sandbox/production); si no
+        // hay plantilla configurada se intenta texto libre (solo funciona
+        // dentro de la ventana de sesión).
+        const plantilla = plantillaNotificacionTwilio(
+            deps.config,
+            texto,
+            entrada.plantilla,
+        );
+        if (plantilla) {
             const envio = await enviarMensajeTwilioTemplate(
                 twilio,
                 e164,
-                deps.config.twilioNotificationTemplateSid,
-                [texto],
+                plantilla.contentSid,
+                plantilla.contentVariables,
             );
             return { canal: "twilio", messageId: envio.sid };
         }
