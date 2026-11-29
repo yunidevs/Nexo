@@ -33,8 +33,8 @@ export interface ConfiguracionIaEfectiva {
 }
 
 const MODELOS_POR_DEFECTO: Record<ProveedorIaNombre, string> = {
-    gemini: "gemini-2.5-flash",
-    openrouter: "meta-llama/llama-3.3-70b-instruct:free",
+    gemini: "gemini-3.1-flash-lite",
+    openrouter: "nvidia/nemotron-3.5-lightning:free",
     ollama: "llama3.1",
 };
 

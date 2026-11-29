@@ -132,7 +132,9 @@ export function telefonoADigitos(e164: string): string {
 }
 
 export function formatearDestinoTwilio(e164: string): string {
-    return `whatsapp:${e164}`;
+    // Idempotente: las credenciales pueden guardarse ya con el prefijo
+    // "whatsapp:" (p. ej. TWILIO_WHATSAPP_FROM=whatsapp:+1737...).
+    return `whatsapp:${e164.replace(/^whatsapp:/i, "")}`;
 }
 
 export interface MensajeTwilioEnviado {

@@ -10,7 +10,7 @@ import type {
 } from "../ia.types.js";
 import { llamarApiJson, parsearConEsquema } from "./comun.js";
 
-const MODELO_POR_DEFECTO = "gemini-2.5-flash";
+const MODELO_POR_DEFECTO = "gemini-3.1-flash-lite";
 
 const respuestaGeminiSchema = z.object({
     candidates: z

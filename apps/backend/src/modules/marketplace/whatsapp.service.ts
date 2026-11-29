@@ -30,6 +30,24 @@ export function whatsappConfigurado(config: AppConfig): boolean {
     );
 }
 
+/**
+ * Normaliza un teléfono de comprador a dígitos con código de país.
+ * El endpoint de verificación es público y no conoce la empresa, así que
+ * se asume el mercado principal (Uruguay): un número local "095227806" o
+ * "95227806" se convierte en "59895227806"; los que ya traen código de
+ * país (11+ dígitos) se respetan.
+ */
+function normalizarDigitosEnvio(telefono: string): string {
+    let digitos = telefono.replace(/\D/g, "").replace(/^00/, "");
+    if (digitos.startsWith("0") && digitos.length <= 10) {
+        digitos = digitos.slice(1);
+    }
+    if (digitos.length <= 9) {
+        digitos = `598${digitos}`;
+    }
+    return digitos;
+}
+
 export function requireWhatsappConfig(
     config: AppConfig,
 ): asserts config is AppConfig & {
@@ -174,7 +192,11 @@ export function createWhatsappService(
                 if (!twilio) {
                     requireWhatsappConfig(config);
                 }
-                const digitos = destino.replace(/\D/g, "");
+                // El endpoint de verificación es público y no conoce la
+                // empresa: el comprador puede escribir el número local
+                // uruguayo ("095 227 806") sin código de país. Se normaliza
+                // a E.164 antes de enviarlo (Twilio rechaza "+095…").
+                const digitos = normalizarDigitosEnvio(destino);
                 const e164 = `+${digitos}`;
                 // Twilio exige plantilla de contenido para el OTP fuera de
                 // sesión; el SID y las variables dependen del entorno

@@ -10,7 +10,7 @@ import type {
 } from "../ia.types.js";
 import { llamarApiJson, parsearConEsquema } from "./comun.js";
 
-const MODELO_POR_DEFECTO = "meta-llama/llama-3.3-70b-instruct:free";
+const MODELO_POR_DEFECTO = "nvidia/nemotron-3.5-lightning:free";
 const BASE_URL = "https://openrouter.ai/api/v1";
 
 const respuestaOpenRouterSchema = z.object({

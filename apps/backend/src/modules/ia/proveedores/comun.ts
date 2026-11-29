@@ -63,14 +63,34 @@ export async function llamarApiJson<T>(
                 detalle,
             }),
         );
+        // Motivo real del proveedor (p. ej. "model is no longer available")
+        // para que el botón "Probar" muestre la causa y no solo el HTTP.
+        const motivo = extraerMensajeErrorProveedor(datos) ?? detalle;
         throw new AppError(
             "IA_PROVEEDOR_ERROR",
-            `El proveedor de IA (${opciones.proveedor}) rechazó la solicitud (HTTP ${response.status}).`,
+            `El proveedor de IA (${opciones.proveedor}) rechazó la solicitud (HTTP ${response.status}): ${motivo.slice(0, 180)}`,
             502,
         );
     }
 
     return { status: response.status, datos: datos as T };
+}
+
+function extraerMensajeErrorProveedor(datos: unknown): string | null {
+    if (typeof datos !== "object" || datos === null) return null;
+    const registro = datos as Record<string, unknown>;
+    // Gemini: { error: { message } } · OpenRouter: { error: { message } }
+    const error = registro.error;
+    if (typeof error === "object" && error !== null) {
+        const mensaje = (error as Record<string, unknown>).message;
+        if (typeof mensaje === "string" && mensaje.length > 0) {
+            return mensaje;
+        }
+    }
+    if (typeof registro.message === "string" && registro.message) {
+        return registro.message;
+    }
+    return null;
 }
 
 export function parsearConEsquema<T>(
