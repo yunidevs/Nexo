@@ -3,7 +3,44 @@
 Express 5 + TypeScript (ESM) + Prisma 6 + PostgreSQL. Tests: `npm test`
 (tsx --test). Typecheck: `npx tsc --noEmit`.
 
-## WhatsApp (Twilio) — módulo `src/modules/whatsapp/`
+## Notificaciones de pedidos — n8n + Baileys (canal oficial)
+
+- Arquitectura: **Nexo ERP → webhook n8n → whatsapp-gateway (Baileys) →
+  WhatsApp**. El backend NUNCA habla con Baileys ni con proveedores de
+  WhatsApp directamente para notificaciones de pedidos.
+- Módulo `src/modules/n8n/n8n.service.ts`:
+  - `POST {N8N_WEBHOOK_BASE_URL}/webhook/nexo/payment-confirmed` cuando el
+    pedido queda `PAGO_CONFIRMADO` (capture PayPal o webhook
+    PAYMENT.CAPTURE.COMPLETED — nunca por dato del frontend).
+  - `POST {N8N_WEBHOOK_BASE_URL}/webhook/nexo/order-status` en cada
+    transición real (`mapearEstadoN8n`: processing/shipped/
+    out_for_delivery/delivered/cancelled/refunded…).
+  - Cabecera `x-nexo-webhook-secret` = `NEXO_WEBHOOK_SECRET` (mismo valor
+    que valida el workflow de n8n). Timeout 15 s; nunca propaga errores.
+- Dedupe durable: tabla `EventoNotificacionN8n` (`eventId` único
+  determinista, `payload` JSONB persistido). Un evento entregado (2xx)
+  no se repite; uno fallido lo reintenta `reintentarEventosN8nPendientes`
+  desde el worker (`n8n-eventos-pendientes`, cada 60 s, máx. 8 intentos,
+  solo errores transitorios: sin respuesta o HTTP >= 500).
+- Consulta de estado para n8n: `GET /api/n8n/pedidos/:orderId/estado`
+  (`src/routes/n8n.routes.ts`), autenticado con la cabecera
+  `x-nexo-webhook-secret` (timing-safe). Devuelve `estado` del ERP y
+  `estadoN8n` mapeado. El workflow lo usa antes del seguimiento.
+- Workflow de referencia corregido: `n8n/nexo-whatsapp-baileys.workflow.json`
+  (ver `n8n/README.md` para credenciales y variables).
+- Emisión: `automatizacionService.notificarCambioEstadoPedido` (embudo
+  único de cambios de estado: capture, webhook PayPal, operador,
+  cancelación). Guard anti-duplicados por historial + eventId.
+- En producción `N8N_WEBHOOK_BASE_URL` debe ser una URL HTTPS pública de
+  n8n (no localhost).
+
+## WhatsApp (Twilio) — LEGADO, fuera del flujo de pedidos
+
+> Las notificaciones de pedidos ya NO usan este módulo (ver sección n8n).
+> Queda solo como bandeja del operador y canal del asistente IA hasta que
+> se migre a Baileys. No usar como fallback de notificaciones.
+
+- Bandeja del operador + canal alternativo del asistente IA
 
 - Bandeja del operador + canal alternativo del asistente IA
   (`ConversacionIA.canal = TWILIO`).

@@ -49,6 +49,8 @@ const configBase: AppConfig = {
     openrouterApiKey: "",
     ollamaBaseUrl: "http://localhost:11434",
     dashboardTimezone: "America/Montevideo",
+    n8nWebhookBaseUrl: "",
+    nexoWebhookSecret: "",
 };
 
 /** Firma X-Twilio-Signature real: HMAC-SHA1(url + params ordenados). */
@@ -165,6 +167,7 @@ describe("Twilio: resolución de credenciales", () => {
             accountSid: "AC_GLOBAL_123",
             authToken: "token-global",
             whatsappFrom: "whatsapp:+17372508034",
+            entorno: "sandbox",
         });
     });
 
@@ -190,6 +193,7 @@ describe("Twilio: resolución de credenciales", () => {
                     ),
                     whatsappFrom: "+59895000000",
                     codigoSandbox: null,
+                    entorno: "production",
                     activa: true,
                 }),
             },
@@ -203,6 +207,7 @@ describe("Twilio: resolución de credenciales", () => {
             accountSid: "AC_EMPRESA",
             authToken: "token-empresa",
             whatsappFrom: "+59895000000",
+            entorno: "production",
         });
     });
 });

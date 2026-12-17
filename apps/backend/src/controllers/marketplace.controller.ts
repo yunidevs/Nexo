@@ -161,7 +161,7 @@ const validateId = (value: string | string[] | undefined) => {
 export interface HooksMarketplace {
     /** Se invoca tras cambiar el estado de un pedido (notificaciones IA). */
     onCambioEstadoPedido?: (
-        empresaId: string,
+        empresaId: string | null,
         pedidoId: string,
         estadoNuevo: string,
     ) => Promise<void>;
@@ -381,7 +381,41 @@ export const createMarketplaceController = (
                 400,
             );
         }
-        await service.procesarNotificacion(evento, headers);
+        const resultado = await service.procesarNotificacion(
+            evento,
+            headers,
+        );
+        // Si el webhook de PayPal confirmó el pago (o canceló el pedido)
+        // sin pasar por la página de confirmación, se notifica igual.
+        if (
+            resultado.estado &&
+            resultado.pedidoId &&
+            hooks.onCambioEstadoPedido
+        ) {
+            try {
+                await hooks.onCambioEstadoPedido(
+                    resultado.empresaId ?? null,
+                    resultado.pedidoId,
+                    resultado.estado,
+                );
+            } catch (hookError) {
+                // Best-effort: el webhook ya fue procesado, pero el fallo
+                // del aviso queda registrado en consola.
+                console.warn(
+                    JSON.stringify({
+                        nivel: "warn",
+                        mensaje: "hook_cambio_estado_fallido",
+                        origen: "webhook",
+                        pedidoId: resultado.pedidoId,
+                        estado: resultado.estado,
+                        detalle:
+                            hookError instanceof Error
+                                ? hookError.message
+                                : String(hookError),
+                    }),
+                );
+            }
+        }
         res.sendStatus(200);
     };
 
@@ -399,6 +433,32 @@ export const createMarketplaceController = (
             );
         }
         const estado = await service.capturarPedido(pedidoId, orden.data.orden);
+        // Pago confirmado por el comprador: notificación WhatsApp
+        // (best-effort, el pedido ya quedó registrado).
+        if (
+            estado !== "PENDIENTE_PAGO" &&
+            hooks.onCambioEstadoPedido
+        ) {
+            try {
+                await hooks.onCambioEstadoPedido(null, pedidoId, estado);
+            } catch (hookError) {
+                // El aviso al cliente es secundario al pago, pero el fallo
+                // queda en consola para poder diagnosticarlo.
+                console.warn(
+                    JSON.stringify({
+                        nivel: "warn",
+                        mensaje: "hook_cambio_estado_fallido",
+                        origen: "capturar",
+                        pedidoId,
+                        estado,
+                        detalle:
+                            hookError instanceof Error
+                                ? hookError.message
+                                : String(hookError),
+                    }),
+                );
+            }
+        }
         res.json({
             exito: true,
             datos: { id: pedidoId, estado },
@@ -430,6 +490,13 @@ export const createMarketplaceController = (
             pedidoId,
             orden.data.orden ?? "",
         );
+        if (estado === "CANCELADO" && hooks.onCambioEstadoPedido) {
+            try {
+                await hooks.onCambioEstadoPedido(null, pedidoId, estado);
+            } catch {
+                // Best-effort: la cancelación ya se registró.
+            }
+        }
         res.json({
             exito: true,
             datos: { id: pedidoId, estado },

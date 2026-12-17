@@ -54,6 +54,8 @@ const configPrueba: AppConfig = {
     openrouterApiKey: "",
     ollamaBaseUrl: "http://localhost:11434",
     dashboardTimezone: "America/Montevideo",
+    n8nWebhookBaseUrl: "",
+    nexoWebhookSecret: "",
 };
 
 const configWhatsappPrueba: AppConfig = {

@@ -96,6 +96,7 @@ import {
     type WhatsappService,
 } from "./modules/whatsapp/whatsapp.service.js";
 import { createWhatsappRoutes } from "./routes/whatsapp.routes.js";
+import { createN8nRoutes } from "./routes/n8n.routes.js";
 
 /**
  * Dependencias inyectables de la aplicación. Todas son opcionales: si no se
@@ -379,6 +380,10 @@ export const createApp = (deps: AppDependencies = {}) => {
         "/api/cxc-cxp",
         createCxcCxpRoutes(config, authService),
     );
+    // API interna para el workflow de n8n: consulta el estado real del
+    // pedido (fuente de verdad) antes de enviar seguimientos. Se autentica
+    // con el secreto compartido, no con JWT de usuario.
+    app.use("/api/n8n", createN8nRoutes(config, prisma));
 
     // Ruta no encontrada
     app.use((req, _res, next) => {

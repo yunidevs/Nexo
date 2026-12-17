@@ -19,7 +19,7 @@ const respuestaOllamaSchema = z.object({
                 z.object({
                     function: z.object({
                         name: z.string(),
-                        arguments: z.record(z.unknown()).optional(),
+                        arguments: z.record(z.string(), z.unknown()).optional(),
                     }),
                 }),
             )

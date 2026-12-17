@@ -466,6 +466,8 @@ const app = createApp({
     openrouterApiKey: "",
     ollamaBaseUrl: "http://localhost:11434",
     dashboardTimezone: "America/Montevideo",
+    n8nWebhookBaseUrl: "",
+    nexoWebhookSecret: "",
     },
     authService: {
     async registrar(datos) {
@@ -1216,6 +1218,8 @@ describe("API base", () => {
                 openrouterApiKey: "",
                 ollamaBaseUrl: "http://localhost:11434",
                 dashboardTimezone: "America/Montevideo",
+    n8nWebhookBaseUrl: "",
+    nexoWebhookSecret: "",
             },
         );
 
@@ -1260,6 +1264,8 @@ describe("API base", () => {
                 openrouterApiKey: "",
                 ollamaBaseUrl: "http://localhost:11434",
                 dashboardTimezone: "America/Montevideo",
+    n8nWebhookBaseUrl: "",
+    nexoWebhookSecret: "",
             },
         );
 

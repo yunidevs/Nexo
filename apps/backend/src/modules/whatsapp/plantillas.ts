@@ -37,8 +37,9 @@ export interface DatosNotificacion {
 export function plantillaOtpTwilio(
     config: AppConfig,
     codigo: string,
+    entorno?: string | undefined,
 ): PlantillaResuelta | null {
-    if (config.twilioEnvironment === "sandbox") {
+    if ((entorno ?? config.twilioEnvironment) === "sandbox") {
         if (!config.twilioSandboxOtpTemplateSid) return null;
         // "Your {{1}} code is {{2}}"
         return {
@@ -57,8 +58,9 @@ export function plantillaNotificacionTwilio(
     config: AppConfig,
     texto: string,
     datos: DatosNotificacion = {},
+    entorno?: string | undefined,
 ): PlantillaResuelta | null {
-    if (config.twilioEnvironment === "sandbox") {
+    if ((entorno ?? config.twilioEnvironment) === "sandbox") {
         if (!config.twilioSandboxNotificationTemplateSid) return null;
         // "Your {{1}} order of {{2}} has shipped and should be delivered
         // on {{3}}. Details: {{4}}"

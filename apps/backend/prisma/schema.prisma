@@ -655,6 +655,28 @@ model EventoWebhookPayPal {
   @@map("paypal_webhook_events")
 }
 
+/// Eventos outbound hacia n8n (webhooks de notificación de pedidos).
+/// `eventId` es único y determinista: actúa como dedupe durable — el
+/// capture de PayPal, el webhook y la recarga del navegador pueden disparar
+/// el mismo cambio de estado y solo el primero genera el evento.
+model EventoNotificacionN8n {
+  eventId       String   @id @db.VarChar(120)
+  tipo          String   @db.VarChar(40)
+  pedidoId      String?  @map("pedido_id") @db.Uuid
+  empresaId     String?  @map("empresa_id") @db.Uuid
+  estadoHttp    Int?     @map("estado_http")
+  error         String?  @db.VarChar(500)
+  intentos      Int      @default(0)
+  /// Cuerpo exacto enviado a n8n. Permite al worker reenviar eventos cuya
+  /// entrega falló sin depender de que la transición se redispare.
+  payload       Json?
+  creadoEn      DateTime @default(now()) @map("creado_en")
+  actualizadoEn DateTime @updatedAt @map("actualizado_en")
+
+  @@index([pedidoId, creadoEn])
+  @@map("eventos_notificacion_n8n")
+}
+
 model CodigoVerificacionTelefono {
   id           String    @id @default(uuid()) @db.Uuid
   telefono     String    @db.VarChar(20)
@@ -997,6 +1019,9 @@ model CuentaTwilioWhatsapp {
   whatsappFrom          String    @map("whatsapp_from") @db.VarChar(40)
   /// Código de unión del Sandbox de Twilio (visible en la consola).
   codigoSandbox         String?   @map("codigo_sandbox") @db.VarChar(60)
+  /// Entorno de plantillas: "sandbox" (preaprobadas de Twilio) o
+  /// "production" (plantillas propias aprobadas por Meta).
+  entorno               String    @default("sandbox") @db.VarChar(20)
   activa                Boolean   @default(true)
   ultimoError           String?   @map("ultimo_error") @db.VarChar(500)
   ultimaVerificacionEn  DateTime? @map("ultima_verificacion_en")

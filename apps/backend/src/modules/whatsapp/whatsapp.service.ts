@@ -13,12 +13,15 @@ import { descifrarSecreto } from "../comun/cifrado.js";
 import {
     cifrarAuthToken,
     enviarMensajeTwilio,
+    enviarMensajeTwilioTemplate,
     listarCuentasTwilioActivas,
     mapearEstadoTwilio,
     normalizarTelefonoE164,
     resolverCredencialesTwilio,
     telefonoADigitos,
+    urlEstadoTwilio,
 } from "./twilio.js";
+import { plantillaNotificacionTwilio } from "./plantillas.js";
 import {
     obtenerOCrearConversacion as obtenerOCrearConversacionIa,
     registrarMensajeEntrante as registrarMensajeEntranteIa,
@@ -391,6 +394,7 @@ export function createWhatsappService(deps: DependenciasWhatsapp) {
                 credenciales,
                 conversacion.telefono,
                 texto,
+                urlEstadoTwilio(config) ?? undefined,
             );
         } catch (error) {
             const detalle =
@@ -467,6 +471,7 @@ export function createWhatsappService(deps: DependenciasWhatsapp) {
                 accountSid: true,
                 whatsappFrom: true,
                 codigoSandbox: true,
+                entorno: true,
                 activa: true,
                 ultimoError: true,
                 ultimaVerificacionEn: true,
@@ -492,6 +497,7 @@ export function createWhatsappService(deps: DependenciasWhatsapp) {
                       accountSid: cuenta.accountSid,
                       whatsappFrom: cuenta.whatsappFrom,
                       codigoSandbox: cuenta.codigoSandbox,
+                      entorno: cuenta.entorno,
                       activa: cuenta.activa,
                       ultimoError: cuenta.ultimoError,
                       ultimaVerificacionEn: cuenta.ultimaVerificacionEn,
@@ -501,6 +507,7 @@ export function createWhatsappService(deps: DependenciasWhatsapp) {
                   }
                 : null,
             entorno: {
+                modo: config.twilioEnvironment,
                 accountSidEnmascarado: config.twilioAccountSid
                     ? `••••${config.twilioAccountSid.slice(-4)}`
                     : null,
@@ -517,12 +524,17 @@ export function createWhatsappService(deps: DependenciasWhatsapp) {
             authToken?: string | undefined;
             whatsappFrom?: string | undefined;
             codigoSandbox?: string | null | undefined;
+            entorno?: "sandbox" | "production" | undefined;
             activa?: boolean | undefined;
         },
     ) {
         const existente = await prisma.cuentaTwilioWhatsapp.findUnique({
             where: { empresaId },
-            select: { id: true, authTokenCifrado: true },
+            select: {
+                id: true,
+                authTokenCifrado: true,
+                entorno: true,
+            },
         });
         const authTokenCifrado = entrada.authToken
             ? cifrarAuthToken(entrada.authToken, config)
@@ -545,6 +557,8 @@ export function createWhatsappService(deps: DependenciasWhatsapp) {
                 entrada.codigoSandbox === undefined
                     ? null
                     : entrada.codigoSandbox,
+            entorno:
+                entrada.entorno ?? existente?.entorno ?? "sandbox",
             activa: entrada.activa ?? true,
         };
         if (!datos.accountSid || !datos.whatsappFrom) {
@@ -814,6 +828,63 @@ export function createWhatsappService(deps: DependenciasWhatsapp) {
         });
     }
 
+    /**
+     * Envía un mensaje de prueba con las credenciales efectivas de la
+     * empresa (cuenta propia o variables de entorno). Usa la plantilla de
+     * notificación configurada para el entorno activo; si no hay, intenta
+     * texto libre (solo funciona dentro de la ventana de 24 h).
+     */
+    async function probarEnvio(empresaId: string, telefono: string) {
+        const credenciales = await resolverCredencialesTwilio(
+            prisma,
+            config,
+            empresaId,
+        );
+        if (!credenciales) {
+            throw new AppError(
+                "TWILIO_NO_CONFIGURADO",
+                "No hay credenciales de Twilio configuradas.",
+                400,
+            );
+        }
+        const e164 = normalizarTelefonoE164(telefono);
+        const texto =
+            "Mensaje de prueba de NexoERP: la integración de WhatsApp con Twilio está funcionando.";
+        try {
+            const plantilla = plantillaNotificacionTwilio(
+                config,
+                texto,
+                { pedido: "#PRUEBA", entrega: "conexión verificada" },
+                credenciales.entorno,
+            );
+            const envio = plantilla
+                ? await enviarMensajeTwilioTemplate(
+                      credenciales,
+                      e164,
+                      plantilla.contentSid,
+                      plantilla.contentVariables,
+                      urlEstadoTwilio(config) ?? undefined,
+                  )
+                : await enviarMensajeTwilio(
+                      credenciales,
+                      e164,
+                      texto,
+                      urlEstadoTwilio(config) ?? undefined,
+                  );
+            return { ok: true, detalle: `Mensaje enviado (${envio.sid}).` };
+        } catch (error) {
+            const detalle =
+                error instanceof Error ? error.message : String(error);
+            await prisma.cuentaTwilioWhatsapp
+                .updateMany({
+                    where: { empresaId },
+                    data: { ultimoError: detalle.slice(0, 500) },
+                })
+                .catch(() => {});
+            return { ok: false, detalle: detalle.slice(0, 300) };
+        }
+    }
+
     return {
         listarConversaciones,
         obtenerConversacion,
@@ -823,6 +894,7 @@ export function createWhatsappService(deps: DependenciasWhatsapp) {
         obtenerCuenta,
         guardarCuenta,
         verificarCuenta,
+        probarEnvio,
         procesarWebhookEntrante,
         procesarWebhookEstado,
     };

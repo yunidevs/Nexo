@@ -25,6 +25,8 @@ export interface CredencialesTwilio {
     accountSid: string;
     authToken: string;
     whatsappFrom: string;
+    /** "sandbox" | "production" — selecciona el juego de plantillas. */
+    entorno?: string | undefined;
 }
 
 export interface CuentaTwilioFila {
@@ -34,6 +36,7 @@ export interface CuentaTwilioFila {
     authTokenCifrado: string;
     whatsappFrom: string;
     codigoSandbox: string | null;
+    entorno: string;
     activa: boolean;
 }
 
@@ -44,6 +47,7 @@ const SELECT_CUENTA = {
     authTokenCifrado: true,
     whatsappFrom: true,
     codigoSandbox: true,
+    entorno: true,
     activa: true,
 } as const;
 
@@ -61,6 +65,7 @@ export function credencialesTwilioDesdeEnv(
         accountSid: config.twilioAccountSid,
         authToken: config.twilioAuthToken,
         whatsappFrom: config.twilioWhatsappFrom,
+        entorno: config.twilioEnvironment,
     };
 }
 
@@ -87,6 +92,7 @@ export async function resolverCredencialesTwilio(
                     config.jwtSecret,
                 ),
                 whatsappFrom: cuenta.whatsappFrom,
+                entorno: cuenta.entorno || config.twilioEnvironment,
             };
         } catch {
             // Token corrupto: se intenta con las credenciales de entorno.
@@ -151,12 +157,14 @@ export async function enviarMensajeTwilio(
     credenciales: CredencialesTwilio,
     destinoE164: string,
     cuerpo: string,
+    statusCallbackUrl?: string,
 ): Promise<MensajeTwilioEnviado> {
     const cliente = crearClienteTwilio(credenciales);
     const mensaje = await cliente.messages.create({
         from: formatearDestinoTwilio(credenciales.whatsappFrom),
         to: formatearDestinoTwilio(destinoE164),
         body: cuerpo.slice(0, 1600),
+        ...(statusCallbackUrl ? { statusCallback: statusCallbackUrl } : {}),
     });
     return { sid: mensaje.sid, estado: mensaje.status };
 }
@@ -171,6 +179,7 @@ export async function enviarMensajeTwilioTemplate(
     destinoE164: string,
     contentSid: string,
     variables: string[] = [],
+    statusCallbackUrl?: string,
 ): Promise<MensajeTwilioEnviado> {
     const cliente = crearClienteTwilio(credenciales);
     // Twilio espera un objeto JSON {"1": valor, "2": valor, ...}, no un
@@ -184,6 +193,7 @@ export async function enviarMensajeTwilioTemplate(
         to: formatearDestinoTwilio(destinoE164),
         contentSid,
         ...(variables.length > 0 ? { contentVariables: JSON.stringify(contentVariables) } : {}),
+        ...(statusCallbackUrl ? { statusCallback: statusCallbackUrl } : {}),
     });
     return { sid: mensaje.sid, estado: mensaje.status };
 }
@@ -212,6 +222,28 @@ export function mapearEstadoTwilio(
 
 export const DIRECCION_ENTRANTE = DireccionMensajeWhatsapp.ENTRANTE;
 export const DIRECCION_SALIENTE = DireccionMensajeWhatsapp.SALIENTE;
+
+/**
+ * URL del webhook de estados de entrega derivada de TWILIO_WEBHOOK_URL
+ * ("…/api/whatsapp/webhook" → "…/api/whatsapp/status"). Devuelve null si
+ * no hay URL pública configurada: sin ella Twilio no puede notificar la
+ * entrega y la bandeja quedaría en "ENVIADO" para siempre.
+ */
+export function urlEstadoTwilio(config: AppConfig): string | null {
+    const base = config.twilioWebhookUrl.replace(
+        /\/api\/whatsapp\/webhook.*$/,
+        "",
+    );
+    if (!base || base === config.twilioWebhookUrl) return null;
+    return `${base}/api/whatsapp/status`;
+}
+
+/** true si el error de Twilio es "se requiere ContentSid" (21654): no hay
+ * ventana de sesión abierta y el mensaje debe salir por plantilla. */
+export function esErrorSinSesion(error: unknown): boolean {
+    const codigo = (error as { code?: unknown } | null)?.code;
+    return codigo === 21654 || codigo === "21654";
+}
 
 export function errorTwilio(
     codigo: string,

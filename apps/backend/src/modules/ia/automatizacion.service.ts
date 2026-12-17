@@ -13,6 +13,7 @@ import {
     type CredencialesWhatsappIa,
 } from "./whatsapp-cloud.service.js";
 import { enviarNotificacionWhatsapp } from "../whatsapp/notificaciones.js";
+import { notificarCambioEstadoN8n } from "../n8n/n8n.service.js";
 
 /**
  * Motor de automatizaciones: evalúa ReglaAutomatizacionIA activas cuando
@@ -360,18 +361,32 @@ export function createAutomatizacionService(deps: DependenciasAutomatizacion) {
      * plantilla si la empresa la configuró.
      */
     async function notificarCambioEstadoPedido(
-        empresaId: string,
+        empresaId: string | null,
         pedidoId: string,
         estadoNuevo: string,
     ): Promise<void> {
         const pedido = await prisma.pedidoMarketplace.findFirst({
-            where: { id: pedidoId, empresaId },
+            // empresaId null: endpoints públicos (capture/cancelación de
+            // PayPal) que no conocen la empresa; el pedido la resuelve.
+            where: {
+                id: pedidoId,
+                ...(empresaId ? { empresaId } : {}),
+            },
             select: {
                 id: true,
+                empresaId: true,
+                estado: true,
                 telefonoComprador: true,
                 total: true,
                 nombreComprador: true,
                 clienteId: true,
+                paypalCaptureId: true,
+                paypalOrderId: true,
+                paypalAmount: true,
+                paypalCurrency: true,
+                pagadaEn: true,
+                actualizadaEn: true,
+                empresa: { select: { nombre: true } },
                 creadaEn: true,
                 detalles: { select: { nombre: true, cantidad: true } },
                 historial: {
@@ -383,24 +398,46 @@ export function createAutomatizacionService(deps: DependenciasAutomatizacion) {
         });
         if (!pedido?.telefonoComprador) return;
         // El historial ya incluye el estado nuevo como entrada más reciente;
-        // la anterior es la segunda.
-        const estadoAnterior =
-            pedido.historial[1]?.estado ?? pedido.historial[0]?.estado ?? "";
+        // la anterior es la segunda. Si solo hay una entrada (p. ej. el
+        // primer PAGO_CONFIRMADO, que es el único estado registrado al
+        // crear el pedido), no hay estado anterior comparable: se toma ""
+        // para que la notificación sí se envíe. Los disparos duplicados del
+        // mismo evento los absorbe el dedupe por bandeja más abajo.
+        const estadoAnterior = pedido.historial[1]?.estado ?? "";
+        console.info(
+            JSON.stringify({
+                nivel: "info",
+                mensaje: "notificacion_pedido_inicio",
+                pedidoId: pedido.id,
+                estadoNuevo,
+                estadoAnterior,
+                telefono: pedido.telefonoComprador,
+            }),
+        );
+        // Anti-duplicados por estado: si el estado no cambió realmente
+        // (p. ej. el capture de PayPal y el webhook disparan el mismo
+        // evento, o el usuario recarga la página de confirmación), el
+        // historial es idéntico en ambas llamadas y no se notifica otra vez.
+        if (estadoAnterior === estadoNuevo) {
+            console.info(
+                JSON.stringify({
+                    nivel: "info",
+                    mensaje: "notificacion_pedido_omitida",
+                    motivo: "estado_sin_cambio",
+                    pedidoId: pedido.id,
+                    estadoNuevo,
+                }),
+            );
+            return;
+        }
+        // empresaId puede venir null desde endpoints públicos; el pedido
+        // resuelve la empresa real para reglas, credenciales y bandeja.
+        const empresaIdReal = empresaId ?? pedido.empresaId;
 
-        const etiqueta =
-            TEXTO_ESTADOS_PEDIDO[estadoNuevo] ?? estadoNuevo;
-        const items = pedido.detalles
-            .map((d) => `${d.cantidad}x ${d.nombre}`)
-            .join(", ")
-            .slice(0, 300);
-        const resumen = `Tu pedido #${pedido.id.slice(0, 8)} (${items}) está ${etiqueta}. Total: $${pedido.total}.`;
-
-        const credenciales = await cargarCredencialesWhatsappIa(deps, empresaId);
-
-        // Primero las reglas configuradas por la empresa (cada acción
-        // resuelve su propio canal: Cloud API o Twilio).
+        // Reglas de automatización configuradas por la empresa para este
+        // evento (cada acción resuelve su propio canal).
         await procesarEvento({
-            empresaId,
+            empresaId: empresaIdReal,
             tipo: "PEDIDO_CAMBIO_ESTADO",
             telefono: pedido.telefonoComprador,
             clienteId: pedido.clienteId,
@@ -412,59 +449,16 @@ export function createAutomatizacionService(deps: DependenciasAutomatizacion) {
             },
         });
 
-        // Aviso estándar si la empresa lo activó en la configuración IA.
-        const configIa = await prisma.configuracionAsistenteIA.findUnique({
-            where: { empresaId },
-            select: {
-                notificarCambiosPedido: true,
-                plantillaNotificacion: true,
-                plantillaNotificacionIdioma: true,
-            },
-        });
-        // La notificación está activa por defecto; solo se omite si la
-        // empresa la desactivó explícitamente en la configuración IA.
-        if (configIa && !configIa.notificarCambiosPedido) return;
-
-        const dentroDeVentana =
-            Date.now() - pedido.creadaEn.getTime() < 24 * 60 * 60 * 1000;
-        try {
-            if (dentroDeVentana) {
-                // Texto libre dentro de la ventana de 24 h: prefiere Cloud
-                // API de la empresa y cae a Twilio si no está configurada.
-                await enviarNotificacionWhatsapp(
-                    { prisma, config, fetcher },
-                    {
-                        empresaId,
-                        telefono: pedido.telefonoComprador,
-                        texto: resumen,
-                        plantilla: {
-                            pedido: `#${pedido.id.slice(0, 8)}`,
-                            entrega: etiqueta,
-                        },
-                    },
-                );
-            } else if (configIa?.plantillaNotificacion && credenciales) {
-                await enviarPlantillaWhatsapp(
-                    config,
-                    credenciales,
-                    pedido.telefonoComprador,
-                    configIa.plantillaNotificacion,
-                    configIa.plantillaNotificacionIdioma ?? "es",
-                    [resumen.slice(0, 900)],
-                    fetcher,
-                );
-            }
-        } catch (error) {
-            console.error(
-                JSON.stringify({
-                    nivel: "warn",
-                    mensaje: "notificacion_pedido_fallida",
-                    pedidoId: pedido.id,
-                    detalle:
-                        error instanceof Error ? error.message : String(error),
-                }),
-            );
-        }
+        // Notificación oficial de pedido: webhook n8n → whatsapp-gateway
+        // (Baileys). Emite order-status en cada transición mapeada y
+        // payment-confirmed cuando el pago queda verificado como
+        // PAGO_CONFIRMADO. El eventId determinista + la tabla
+        // EventoNotificacionN8n deduplican capture + webhook + recargas.
+        await notificarCambioEstadoN8n(
+            { prisma, config, fetcher },
+            pedido,
+            estadoNuevo,
+        );
     }
 
     /**

@@ -275,7 +275,7 @@ export default function PaginaConfiguracionIa() {
                                             )
                                         }
                                         maxLength={120}
-                                        placeholder="gemini-2.5-flash"
+                                        placeholder="gemini-3.1-flash-lite"
                                         className={`${claseInput} font-mono text-xs`}
                                     />
                                 </Campo>

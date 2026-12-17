@@ -78,7 +78,7 @@ const configSchema = z.object({
         .regex(/^\d+(?:\.\d{1,2})?$/, "La comisión admite hasta dos decimales.")
         .transform(Number)
         .pipe(z.number().finite().min(0).max(100))
-        .default("2"),
+        .default(2),
     WHATSAPP_ACCESS_TOKEN: z.string().default(""),
     WHATSAPP_PHONE_NUMBER_ID: z.string().default(""),
     WHATSAPP_API_VERSION: z
@@ -145,6 +145,11 @@ const configSchema = z.object({
             },
             { message: "La zona horaria del dashboard no es válida." },
         ),
+    // Webhooks salientes hacia n8n (notificaciones de pedidos → Baileys).
+    // La URL debe ser accesible desde este backend; en producción n8n
+    // necesita una URL HTTPS pública (no localhost).
+    N8N_WEBHOOK_BASE_URL: z.string().trim().default(""),
+    NEXO_WEBHOOK_SECRET: z.string().trim().default(""),
 });
 
 export type AppConfig = {
@@ -186,6 +191,8 @@ export type AppConfig = {
     openrouterApiKey: string;
     ollamaBaseUrl: string;
     dashboardTimezone: string;
+    n8nWebhookBaseUrl: string;
+    nexoWebhookSecret: string;
 };
 
 export function loadConfig(
@@ -250,6 +257,8 @@ export function loadConfig(
         OLLAMA_BASE_URL: (
             env.OLLAMA_BASE_URL ?? "http://localhost:11434"
         ).trim(),
+        N8N_WEBHOOK_BASE_URL: (env.N8N_WEBHOOK_BASE_URL ?? "").trim(),
+        NEXO_WEBHOOK_SECRET: (env.NEXO_WEBHOOK_SECRET ?? "").trim(),
     };
 
     const result = configSchema.safeParse(input);
@@ -306,6 +315,11 @@ export function loadConfig(
         geminiApiKey: result.data.GEMINI_API_KEY,
         openrouterApiKey: result.data.OPENROUTER_API_KEY,
         ollamaBaseUrl: result.data.OLLAMA_BASE_URL.replace(/\/+$/, ""),
+        n8nWebhookBaseUrl: result.data.N8N_WEBHOOK_BASE_URL.replace(
+            /\/+$/,
+            "",
+        ),
+        nexoWebhookSecret: result.data.NEXO_WEBHOOK_SECRET,
         dashboardTimezone: result.data.DASHBOARD_TIMEZONE,
     };
 }

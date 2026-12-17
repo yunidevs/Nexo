@@ -183,6 +183,13 @@ export interface EstadoConexionTienda {
     productosPublicados: number;
 }
 
+export interface ResultadoNotificacionPayPal {
+    pedidoId?: string;
+    empresaId?: string;
+    /** Estado en el que quedó el pedido tras el evento, si cambió. */
+    estado?: EstadoPedidoMarketplace;
+}
+
 export interface EstadoPagoMarketplace {
     pedidoId: string;
     estado: EstadoPedidoMarketplace;
@@ -311,7 +318,7 @@ export interface MarketplaceService {
     procesarNotificacion(
         evento: unknown,
         headers: PayPalWebhookHeaders,
-    ): Promise<void>;
+    ): Promise<ResultadoNotificacionPayPal>;
     publicarProducto(
         empresaId: string,
         productoId: string,
@@ -1216,7 +1223,7 @@ export const createMarketplaceService = (
 
     const procesarEventoPayPal = async (
         evento: z.infer<typeof eventoWebhookPayPalSchema>,
-    ): Promise<{ pedidoId?: string }> => {
+    ): Promise<ResultadoNotificacionPayPal> => {
         const recurso = evento.resource;
         if (!recurso) return {};
 
@@ -1251,7 +1258,11 @@ export const createMarketplaceService = (
                     pedido.id,
                     EstadoPedidoMarketplace.CANCELADO,
                 );
-                return { pedidoId: pedido.id };
+                return {
+                    pedidoId: pedido.id,
+                    empresaId: pedido.empresaId,
+                    estado: EstadoPedidoMarketplace.CANCELADO,
+                };
             }
 
             const importeNotificado = recurso.amount;
@@ -1325,6 +1336,11 @@ export const createMarketplaceService = (
                     importe: pedido.paypalAmount,
                     moneda: pedido.paypalCurrency,
                 });
+                return {
+                    pedidoId: pedido.id,
+                    empresaId: pedido.empresaId,
+                    estado: EstadoPedidoMarketplace.PAGO_CONFIRMADO,
+                };
             } catch (error) {
                 if (
                     error instanceof AppError &&
@@ -1335,11 +1351,14 @@ export const createMarketplaceService = (
                         pedido.empresaId,
                         captura.id,
                     );
-                    return { pedidoId: pedido.id };
+                    return {
+                        pedidoId: pedido.id,
+                        empresaId: pedido.empresaId,
+                        estado: EstadoPedidoMarketplace.REEMBOLSO_PENDIENTE,
+                    };
                 }
                 throw error;
             }
-            return { pedidoId: pedido.id };
         }
 
         if (
@@ -2554,7 +2573,7 @@ export const createMarketplaceService = (
                     existente.estado !==
                     EstadoEventoWebhookPayPal.PROCESANDO
                 ) {
-                    return;
+                    return {};
                 }
             } else {
                 try {
@@ -2575,7 +2594,7 @@ export const createMarketplaceService = (
                             actual?.estado !==
                             EstadoEventoWebhookPayPal.PROCESANDO
                         ) {
-                            return;
+                            return {};
                         }
                     } else {
                         throw error;
@@ -2595,6 +2614,7 @@ export const createMarketplaceService = (
                         procesadoEn: new Date(),
                     },
                 });
+                return resultado;
             } catch (error) {
                 await prisma.eventoWebhookPayPal.deleteMany({
                     where: {

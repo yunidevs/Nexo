@@ -6,6 +6,8 @@ import {
     credencialesTwilioDesdeEnv,
     enviarMensajeTwilio,
     enviarMensajeTwilioTemplate,
+    esErrorSinSesion,
+    urlEstadoTwilio,
 } from "../whatsapp/twilio.js";
 
 const respuestaMensajeSchema = z.object({
@@ -201,19 +203,29 @@ export function createWhatsappService(
                 // Twilio exige plantilla de contenido para el OTP fuera de
                 // sesión; el SID y las variables dependen del entorno
                 // (sandbox/production) — ver plantillas.ts.
+                // Texto libre primero: si el cliente tiene una sesión de
+                // WhatsApp abierta (escribió en las últimas 24 h) el código
+                // llega con el texto real. Si Twilio responde 21654 (sin
+                // sesión) se cae a la plantilla del entorno activo.
+                const statusCallback = urlEstadoTwilio(config) ?? undefined;
                 const plantilla = plantillaOtpTwilio(config, codigo);
-                if (plantilla) {
+                try {
+                    await enviarMensajeTwilio(
+                        twilio!,
+                        e164,
+                        textoCodigo,
+                        statusCallback,
+                    );
+                } catch (error) {
+                    if (!plantilla || !esErrorSinSesion(error)) {
+                        throw error;
+                    }
                     await enviarMensajeTwilioTemplate(
                         twilio!,
                         e164,
                         plantilla.contentSid,
                         plantilla.contentVariables,
-                    );
-                } else {
-                    await enviarMensajeTwilio(
-                        twilio!,
-                        e164,
-                        textoCodigo,
+                        statusCallback,
                     );
                 }
                 return;

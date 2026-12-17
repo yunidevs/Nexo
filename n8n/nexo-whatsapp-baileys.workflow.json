@@ -1,0 +1,696 @@
+{
+  "name": "Nexo ERP - WhatsApp pagos y seguimiento (Baileys)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "nexo/payment-confirmed",
+        "responseMode": "responseNode",
+        "options": {},
+        "authentication": "headerAuth"
+      },
+      "id": "aaf45739-ebab-4cf2-a6b9-56f27f80b140",
+      "name": "Webhook - Pago Nexo",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 224],
+      "webhookId": "17ea8e05-eb2e-4db9-88e3-bc42a948e788",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REEMPLAZAR-CON-ID-CREDENCIAL",
+          "name": "Nexo Webhook Secret"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $json.body ?? $json;\nconst payment = body.payment ?? {};\nconst order = body.order ?? {};\nconst customer = body.customer ?? {};\nconst status = String(payment.status ?? body.paymentStatus ?? body.status ?? '').toLowerCase();\nconst eventId = String(body.eventId ?? body.id ?? payment.id ?? '').trim();\nconst orderId = String(order.id ?? body.orderId ?? '').trim();\nconst orderNumber = String(order.number ?? order.orderNumber ?? orderId).trim();\nconst phone = String(customer.phone ?? body.phone ?? '').replace(/[^0-9]/g, '');\nconst customerName = String(customer.name ?? body.customerName ?? 'cliente').trim();\n\nconst errors = [];\nif (!['paid', 'approved', 'completed', 'succeeded'].includes(status)) errors.push('payment_not_confirmed');\nif (!eventId) errors.push('missing_event_id');\nif (!orderId) errors.push('missing_order_id');\n\nconst currency = String(payment.currency ?? order.currency ?? 'UYU');\nconst amount = Number(payment.amount ?? order.total ?? body.amount ?? 0);\nconst items = Array.isArray(order.items) ? order.items : [];\nconst itemSummary = items.slice(0, 5).map(i => `${Number(i.quantity ?? 1)} x ${String(i.name ?? i.title ?? 'Producto')}`).join(', ');\n\n// El secreto del webhook lo valida la autenticación del propio nodo\n// Webhook (credencial \"Nexo Webhook Secret\"), no este código.\n// canSend=false (sin teléfono) NO invalida el evento: el pedido ya fue\n// pagado y se acepta el evento; simplemente no hay WhatsApp que enviar.\nconst canSend = phone.length >= 8;\n\nreturn [{ json: {\n  valid: errors.length === 0,\n  canSend,\n  errors,\n  eventId,\n  orderId,\n  orderNumber,\n  phone,\n  customerName,\n  amount,\n  currency,\n  itemSummary,\n  paymentStatus: status,\n  idempotencyKey: `nexo-payment:${eventId}`,\n  original: body\n} }];"
+      },
+      "id": "64aa2d04-0fc9-4f97-ac32-6f5c78e51450",
+      "name": "Validar pago y evento",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [240, 224]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "valid-condition",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "e6cd5a26-e9b6-4a46-a77e-a00b1eb495c4",
+      "name": "¿Pago válido?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [480, 224]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "can-send-condition",
+              "leftValue": "={{ $json.canSend }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "3f8a2c1e-9b7d-4e5f-a1c2-8d4e6f0a1b2c",
+      "name": "¿Tiene teléfono?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [720, 224]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: false, accepted: false, errors: $json.errors } }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "b84d06ee-fd5a-4bc3-8e32-6e61f9ca045d",
+      "name": "Responder - Pago rechazado",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [720, 416]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true, accepted: true, skipped: 'missing_customer_phone', eventId: $json.eventId, orderId: $json.orderId } }}",
+        "options": {
+          "responseCode": 202
+        }
+      },
+      "id": "7c2d4e6a-1f3b-4a5c-9d8e-2b4f6a8c0e1f",
+      "name": "Responder - Sin teléfono",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [960, 320]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true, accepted: true, eventId: $json.eventId, orderId: $json.orderId } }}",
+        "options": {
+          "responseCode": 202
+        }
+      },
+      "id": "dbd53a03-6c2d-4bb8-b59b-6e6214949faa",
+      "name": "Responder - Evento aceptado",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [960, 128]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $('Validar pago y evento').item.json;\nconst money = new Intl.NumberFormat('es-UY', { style: 'currency', currency: d.currency || 'UYU' }).format(d.amount || 0);\nconst lines = [\n  `¡Hola ${d.customerName}! 👋`,\n  '',\n  `Confirmamos tu pago para el pedido *${d.orderNumber}*.`,\n  `Total: ${money}`,\n  d.itemSummary ? `Artículos: ${d.itemSummary}` : '',\n  '',\n  'Estamos preparando tu pedido. Te avisaremos cuando haya novedades.',\n  '¡Gracias por comprar en nuestra tienda!'\n].filter(Boolean);\n\nreturn [{ json: { ...d, message: lines.join('\\n') } }];"
+      },
+      "id": "6812f6b3-9c0e-4386-991d-514e0b5121f4",
+      "name": "Crear mensaje personalizado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1200, 128]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.WHATSAPP_GATEWAY_URL || $vars.WHATSAPP_GATEWAY_URL || 'http://whatsapp-gateway:3000') + '/send' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { to: $json.phone, message: $json.message, idempotencyKey: $json.idempotencyKey, orderId: $json.orderId } }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "e61c30bd-c4b3-41b8-b083-6b988b5d8dd7",
+      "name": "Enviar confirmación por Baileys",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1440, 128],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REEMPLAZAR-CON-ID-CREDENCIAL",
+          "name": "WhatsApp Gateway API Key"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "amount": "={{ Number($env.SEGUIMIENTO_HORAS || $vars.SEGUIMIENTO_HORAS || 24) }}",
+        "unit": "hours"
+      },
+      "id": "ad2bad68-799c-4dcd-93c5-2c2de528be02",
+      "name": "Esperar seguimiento",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [1680, 128],
+      "webhookId": "94fb28f9-aa28-49b3-9798-362b61c5dd0f"
+    },
+    {
+      "parameters": {
+        "url": "={{ ($env.NEXO_API_BASE_URL || $vars.NEXO_API_BASE_URL || 'http://localhost:4000') + '/api/n8n/pedidos/' + $('Validar pago y evento').item.json.orderId + '/estado' }}",
+        "options": {
+          "timeout": 15000
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "onError": "continueRegularOutput"
+      },
+      "id": "d37dcaf7-1dcb-446d-93f1-6a64740f4956",
+      "name": "Consultar estado del pedido",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1920, 128],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REEMPLAZAR-CON-ID-CREDENCIAL",
+          "name": "Nexo Webhook Secret"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Nexo ERP es la fuente de verdad: solo se envía el\n// seguimiento si el pedido sigue en un estado activo.\n// Estados terminales o sin mapeo (entregado, cancelado, reembolsado,\n// incidencia, etc.) => pendiente=false.\nconst resp = $('Consultar estado del pedido').item.json ?? {};\nconst datos = resp.datos ?? resp;\nconst estadoN8n = String(datos.estadoN8n ?? '').toLowerCase();\nconst activos = ['processing', 'shipped', 'out_for_delivery'];\nconst pendiente = activos.includes(estadoN8n);\nreturn [{ json: { pendiente, estadoReal: datos.estado ?? null, estadoN8n: estadoN8n || null } }];"
+      },
+      "id": "5e1f3a7b-2c4d-4e6f-8a9b-0c1d2e3f4a5b",
+      "name": "Evaluar estado para seguimiento",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2160, 128]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "still-pending",
+              "leftValue": "={{ $json.pendiente }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "54e9f7f4-6603-4e14-8c10-7514617ed4d4",
+      "name": "¿Sigue pendiente de entrega?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [2400, 128]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $('Validar pago y evento').item.json;\nconst message = `Hola ${d.customerName} 👋. Queríamos saber si tienes alguna consulta sobre tu pedido ${d.orderNumber}. Estamos disponibles para ayudarte. ¡Gracias por elegirnos!`;\nreturn [{ json: { ...d, message, idempotencyKey: `nexo-followup:${d.orderId}` } }];"
+      },
+      "id": "fd2f0fcc-0e2f-4724-bc32-6ac3846b3228",
+      "name": "Preparar seguimiento",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2640, 32]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.WHATSAPP_GATEWAY_URL || $vars.WHATSAPP_GATEWAY_URL || 'http://whatsapp-gateway:3000') + '/send' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { to: $json.phone, message: $json.message, idempotencyKey: $json.idempotencyKey, orderId: $json.orderId } }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "680c4d9c-3bcf-40ad-8c25-1af6a444c18c",
+      "name": "Enviar seguimiento Baileys",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2880, 32],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REEMPLAZAR-CON-ID-CREDENCIAL",
+          "name": "WhatsApp Gateway API Key"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "nexo/order-status",
+        "responseMode": "responseNode",
+        "options": {},
+        "authentication": "headerAuth"
+      },
+      "id": "53032e75-dbdf-4b97-8b73-2a14549428ab",
+      "name": "Webhook - Estado del pedido",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 768],
+      "webhookId": "d9507d40-71ab-4483-92b8-8be38e512eeb",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REEMPLAZAR-CON-ID-CREDENCIAL",
+          "name": "Nexo Webhook Secret"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $json.body ?? $json;\nconst order = body.order ?? {};\nconst customer = body.customer ?? {};\nconst orderId = String(body.orderId ?? order.id ?? '').trim();\nconst status = String(body.status ?? '').toLowerCase().trim();\nconst allowed = ['pending', 'processing', 'shipped', 'out_for_delivery', 'delivered', 'cancelled', 'refunded'];\nconst errors = [];\nif (!orderId) errors.push('missing_order_id');\nif (!allowed.includes(status)) errors.push('invalid_order_status');\nconst eventId = String(body.eventId ?? `order-status:${orderId}:${status}`).trim();\nreturn [{ json: {\n  valid: errors.length === 0,\n  errors,\n  eventId,\n  orderId,\n  status,\n  orderNumber: String(order.number ?? orderId),\n  customerName: String(customer.name ?? 'cliente').trim(),\n  phone: String(customer.phone ?? '').replace(/[^0-9]/g, ''),\n  actualizadaEn: body.actualizadaEn ?? null\n} }];"
+      },
+      "id": "ecebde6a-5381-4ad7-b15a-c565f18f7951",
+      "name": "Validar actualización del pedido",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [240, 768]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "status-valid",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "0812b79a-b8a6-469e-8486-32073d42c602",
+      "name": "¿Actualización válida?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [480, 768]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: false, errors: $json.errors } }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "eef3c5de-03cf-44bc-8ec1-1f3a197701f8",
+      "name": "Responder - Estado rechazado",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [720, 944]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Aviso de cambio de estado al cliente por WhatsApp.\n// 'processing' y 'pending' no generan mensaje: la confirmación\n// de pago ya la envía el flujo payment-confirmed.\nconst d = $('Validar actualización del pedido').item.json;\nconst AVISOS = {\n  shipped: 'Tu pedido *{n}* fue despachado y ya está en camino 🚚',\n  out_for_delivery: 'Tu pedido *{n}* está en reparto y llegará hoy 🛵',\n  delivered: 'Tu pedido *{n}* fue entregado. ¡Gracias por comprar con nosotros! 🎉',\n  cancelled: 'Tu pedido *{n}* fue cancelado. Si tienes dudas, contáctanos.',\n  refunded: 'El pago de tu pedido *{n}* fue reembolsado.'\n};\nconst texto = AVISOS[d.status];\nconst notificar = Boolean(texto) && d.phone.length >= 8;\nconst message = notificar\n  ? `Hola ${d.customerName} 👋\\n\\n${texto.replaceAll('{n}', d.orderNumber)}`\n  : '';\nreturn [{ json: { ...d, notificar, message, idempotencyKey: `nexo-order-status:${d.eventId}` } }];"
+      },
+      "id": "8b4d6f2a-3e5c-4a7b-9c1d-2e4f6a8b0c2d",
+      "name": "Preparar aviso de estado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [720, 672]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "notify-condition",
+              "leftValue": "={{ $json.notificar }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "1a3c5e7f-9b2d-4c6e-8a0f-3b5d7e9f1a3c",
+      "name": "¿Notificar cliente?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [960, 672]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.WHATSAPP_GATEWAY_URL || $vars.WHATSAPP_GATEWAY_URL || 'http://whatsapp-gateway:3000') + '/send' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { to: $json.phone, message: $json.message, idempotencyKey: $json.idempotencyKey, orderId: $json.orderId } }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "6d8f0a2c-4b6e-4d8f-a0c2-5e7f9a1b3c5d",
+      "name": "Enviar aviso de estado",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1200, 576],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REEMPLAZAR-CON-ID-CREDENCIAL",
+          "name": "WhatsApp Gateway API Key"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true, updated: true, notified: $('Preparar aviso de estado').item.json.notificar ?? false, orderId: $('Validar actualización del pedido').item.json.orderId } }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "6060cc18-e95f-4e33-a282-f73d99baa9ba",
+      "name": "Responder - Estado guardado",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1440, 672]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook - Pago Nexo": {
+      "main": [
+        [
+          {
+            "node": "Validar pago y evento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar pago y evento": {
+      "main": [
+        [
+          {
+            "node": "¿Pago válido?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Pago válido?": {
+      "main": [
+        [
+          {
+            "node": "¿Tiene teléfono?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder - Pago rechazado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Tiene teléfono?": {
+      "main": [
+        [
+          {
+            "node": "Responder - Evento aceptado",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder - Sin teléfono",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Responder - Evento aceptado": {
+      "main": [
+        [
+          {
+            "node": "Crear mensaje personalizado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Crear mensaje personalizado": {
+      "main": [
+        [
+          {
+            "node": "Enviar confirmación por Baileys",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar confirmación por Baileys": {
+      "main": [
+        [
+          {
+            "node": "Esperar seguimiento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Esperar seguimiento": {
+      "main": [
+        [
+          {
+            "node": "Consultar estado del pedido",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consultar estado del pedido": {
+      "main": [
+        [
+          {
+            "node": "Evaluar estado para seguimiento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluar estado para seguimiento": {
+      "main": [
+        [
+          {
+            "node": "¿Sigue pendiente de entrega?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Sigue pendiente de entrega?": {
+      "main": [
+        [
+          {
+            "node": "Preparar seguimiento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar seguimiento": {
+      "main": [
+        [
+          {
+            "node": "Enviar seguimiento Baileys",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook - Estado del pedido": {
+      "main": [
+        [
+          {
+            "node": "Validar actualización del pedido",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar actualización del pedido": {
+      "main": [
+        [
+          {
+            "node": "¿Actualización válida?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Actualización válida?": {
+      "main": [
+        [
+          {
+            "node": "Preparar aviso de estado",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder - Estado rechazado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar aviso de estado": {
+      "main": [
+        [
+          {
+            "node": "¿Notificar cliente?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Notificar cliente?": {
+      "main": [
+        [
+          {
+            "node": "Enviar aviso de estado",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder - Estado guardado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar aviso de estado": {
+      "main": [
+        [
+          {
+            "node": "Responder - Estado guardado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all"
+  },
+  "versionId": "f31b4fc1-0554-4f4d-9252-341c6e64668e",
+  "meta": {
+    "instanceId": "REEMPLAZAR-AL-IMPORTAR"
+  },
+  "nodeGroups": [],
+  "id": "REEMPLAZAR-AL-IMPORTAR",
+  "tags": []
+}

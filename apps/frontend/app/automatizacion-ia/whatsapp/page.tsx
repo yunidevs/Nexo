@@ -1,13 +1,18 @@
 "use client";
 
 import {
+    Bell,
+    CheckCircle2,
     KeyRound,
+    Link2,
     LoaderCircle,
     MessageCircle,
     RefreshCcw,
-    ShieldCheck,
+    Send,
 } from "lucide-react";
+import Link from "next/link";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { apiRequest } from "@/app/lib/api";
 import { EncabezadoPagina } from "@/app/components/encabezado-pagina";
 import {
     apiIa,
@@ -16,57 +21,92 @@ import {
     claseBotonSecundario,
     claseInput,
     Esqueleto,
-    EtiquetaEstado,
     formatoFecha,
     MensajeError,
     MensajeExito,
     NavegacionIa,
     Tarjeta,
-    type CuentaWhatsappIa,
+    type ConfiguracionIa,
 } from "../ia-comun";
 
-function esCuenta(valor: unknown): valor is CuentaWhatsappIa {
-    return (
-        typeof valor === "object" &&
-        valor !== null &&
-        "configurada" in valor &&
-        "estado" in valor
-    );
+interface CuentaTwilio {
+    configurada: boolean;
+    origen: "empresa" | "entorno" | "ninguna";
+    cuenta: {
+        accountSid: string;
+        whatsappFrom: string;
+        codigoSandbox: string | null;
+        entorno: string;
+        activa: boolean;
+        ultimoError: string | null;
+        ultimaVerificacionEn: string | null;
+        authTokenEnmascarado: string | null;
+    } | null;
+    entorno: {
+        modo: string;
+        accountSidEnmascarado: string | null;
+        whatsappFrom: string | null;
+        webhookUrl: string | null;
+    };
 }
 
+const ORIGEN_LABEL: Record<string, string> = {
+    empresa: "Cuenta propia de la empresa",
+    entorno: "Credenciales globales del servidor (.env)",
+    ninguna: "Sin configurar",
+};
+
 export default function PaginaWhatsapp() {
-    const [cuenta, setCuenta] = useState<CuentaWhatsappIa | null>(null);
+    const [cuenta, setCuenta] = useState<CuentaTwilio | null>(null);
+    const [configIa, setConfigIa] = useState<ConfiguracionIa | null>(null);
     const [cargando, setCargando] = useState(true);
-    const [guardando, setGuardando] = useState(false);
-    const [verificando, setVerificando] = useState(false);
     const [error, setError] = useState("");
     const [mensaje, setMensaje] = useState("");
 
-    const [phoneNumberId, setPhoneNumberId] = useState("");
-    const [wabaId, setWabaId] = useState("");
-    const [numeroTelefono, setNumeroTelefono] = useState("");
-    const [accessToken, setAccessToken] = useState("");
-    const [appSecret, setAppSecret] = useState("");
-    const [verifyToken, setVerifyToken] = useState("");
+    const [guardando, setGuardando] = useState(false);
+    const [verificando, setVerificando] = useState(false);
+    const [probando, setProbando] = useState(false);
+    const [guardandoNotif, setGuardandoNotif] = useState(false);
+
+    const [formCuenta, setFormCuenta] = useState({
+        accountSid: "",
+        authToken: "",
+        whatsappFrom: "",
+        codigoSandbox: "",
+        entorno: "sandbox" as "sandbox" | "production",
+        activa: true,
+    });
+    const [telefonoPrueba, setTelefonoPrueba] = useState("");
 
     const cargar = useCallback(async () => {
         setCargando(true);
         setError("");
         try {
-            const datos = await apiIa("/whatsapp");
-            if (!esCuenta(datos)) {
-                throw new Error("La API devolvió datos no válidos.");
+            const [datosCuenta, datosConfig] = await Promise.all([
+                apiRequest("/whatsapp/cuenta") as Promise<CuentaTwilio>,
+                apiIa("/configuracion") as Promise<ConfiguracionIa>,
+            ]);
+            setCuenta(datosCuenta);
+            setConfigIa(datosConfig);
+            if (datosCuenta.cuenta) {
+                setFormCuenta((actual) => ({
+                    ...actual,
+                    accountSid: datosCuenta.cuenta?.accountSid ?? "",
+                    whatsappFrom: datosCuenta.cuenta?.whatsappFrom ?? "",
+                    codigoSandbox:
+                        datosCuenta.cuenta?.codigoSandbox ?? "",
+                    entorno:
+                        (datosCuenta.cuenta?.entorno as
+                            | "sandbox"
+                            | "production") ?? "sandbox",
+                    activa: datosCuenta.cuenta?.activa ?? true,
+                }));
             }
-            setCuenta(datos);
-            setPhoneNumberId(datos.phoneNumberId ?? "");
-            setWabaId(datos.wabaId ?? "");
-            setNumeroTelefono(datos.numeroTelefono ?? "");
-            setVerifyToken(datos.verifyToken ?? "");
         } catch (err) {
             setError(
                 err instanceof Error
                     ? err.message
-                    : "No se pudo cargar la cuenta de WhatsApp.",
+                    : "No se pudo cargar la configuración.",
             );
         } finally {
             setCargando(false);
@@ -77,30 +117,31 @@ export default function PaginaWhatsapp() {
         queueMicrotask(() => void cargar());
     }, [cargar]);
 
-    async function guardar(evento: FormEvent<HTMLFormElement>) {
+    async function guardarCuenta(evento: FormEvent<HTMLFormElement>) {
         evento.preventDefault();
         setGuardando(true);
         setError("");
         setMensaje("");
         try {
-            const datos = await apiIa("/whatsapp", "PUT", {
-                phoneNumberId,
-                wabaId: wabaId || null,
-                numeroTelefono: numeroTelefono || null,
-                // Los secretos solo se envían si el usuario escribió uno nuevo.
-                ...(accessToken ? { accessToken } : {}),
-                ...(appSecret ? { appSecret } : {}),
-                verifyToken: verifyToken || null,
-            });
-            if (esCuenta(datos)) setCuenta(datos);
-            setAccessToken("");
-            setAppSecret("");
-            setMensaje("Las credenciales de WhatsApp se guardaron.");
+            const datos = (await apiRequest("/whatsapp/cuenta", "PUT", {
+                accountSid: formCuenta.accountSid,
+                whatsappFrom: formCuenta.whatsappFrom,
+                codigoSandbox: formCuenta.codigoSandbox || null,
+                entorno: formCuenta.entorno,
+                activa: formCuenta.activa,
+                // El token solo se envía si se escribió uno nuevo.
+                ...(formCuenta.authToken
+                    ? { authToken: formCuenta.authToken }
+                    : {}),
+            })) as CuentaTwilio;
+            setCuenta(datos);
+            setFormCuenta((actual) => ({ ...actual, authToken: "" }));
+            setMensaje("La cuenta de Twilio se guardó correctamente.");
         } catch (err) {
             setError(
                 err instanceof Error
                     ? err.message
-                    : "No se pudieron guardar las credenciales.",
+                    : "No se pudo guardar la cuenta.",
             );
         } finally {
             setGuardando(false);
@@ -112,19 +153,17 @@ export default function PaginaWhatsapp() {
         setError("");
         setMensaje("");
         try {
-            const datos = (await apiIa("/whatsapp/verificar", "POST")) as {
-                ok: boolean;
-                detalle?: string;
-            };
+            const datos = (await apiRequest(
+                "/whatsapp/cuenta/verificar",
+                "POST",
+                {},
+            )) as { ok: boolean; detalle?: string };
             if (datos.ok) {
-                setMensaje(
-                    datos.detalle ??
-                        "La conexión con WhatsApp es correcta.",
-                );
+                setMensaje(datos.detalle ?? "La conexión es correcta.");
             } else {
                 setError(
                     datos.detalle ??
-                        "No se pudo verificar la conexión con WhatsApp.",
+                        "No se pudo verificar la conexión con Twilio.",
                 );
             }
             await cargar();
@@ -139,24 +178,65 @@ export default function PaginaWhatsapp() {
         }
     }
 
-    async function generarToken() {
+    async function probarEnvio() {
+        if (!telefonoPrueba.trim()) {
+            setError("Indica el número que recibirá el mensaje de prueba.");
+            return;
+        }
+        setProbando(true);
         setError("");
         setMensaje("");
         try {
-            const datos = (await apiIa(
-                "/whatsapp/verify-token",
+            const datos = (await apiRequest(
+                "/whatsapp/cuenta/probar",
                 "POST",
-            )) as { verifyToken: string };
-            setVerifyToken(datos.verifyToken);
+                { telefono: telefonoPrueba.trim() },
+            )) as { ok: boolean; detalle?: string };
+            if (datos.ok) {
+                setMensaje(
+                    datos.detalle ??
+                        "Mensaje de prueba enviado. Revisa WhatsApp.",
+                );
+            } else {
+                setError(
+                    datos.detalle ??
+                        "Twilio rechazó el mensaje de prueba.",
+                );
+            }
+        } catch (err) {
+            setError(
+                err instanceof Error
+                    ? err.message
+                    : "No se pudo enviar la prueba.",
+            );
+        } finally {
+            setProbando(false);
+        }
+    }
+
+    async function alternarNotificaciones() {
+        if (!configIa) return;
+        setGuardandoNotif(true);
+        setError("");
+        setMensaje("");
+        try {
+            const datos = (await apiIa("/configuracion", "PATCH", {
+                notificarCambiosPedido: !configIa.notificarCambiosPedido,
+            })) as ConfiguracionIa;
+            setConfigIa(datos);
             setMensaje(
-                "Token de verificación generado. Guárdalo para configurarlo en Meta.",
+                datos.notificarCambiosPedido
+                    ? "Notificaciones de pedidos activadas."
+                    : "Notificaciones de pedidos desactivadas.",
             );
         } catch (err) {
             setError(
                 err instanceof Error
                     ? err.message
-                    : "No se pudo generar el token.",
+                    : "No se pudo actualizar la preferencia.",
             );
+        } finally {
+            setGuardandoNotif(false);
         }
     }
 
@@ -165,8 +245,8 @@ export default function PaginaWhatsapp() {
             <section className="pt-2">
                 <EncabezadoPagina
                     kicker="Nexo AI Automation"
-                    titulo="Conexión de WhatsApp"
-                    descripcion="Vincula el número de WhatsApp Business con el asistente. Las credenciales se guardan cifradas y nunca se muestran completas."
+                    titulo="WhatsApp para pedidos"
+                    descripcion="Notificaciones automáticas por WhatsApp vía Twilio: confirmación de pago, preparación, envío, entrega y cancelación. No requiere Meta for Developers."
                 />
                 <div className="mt-4">
                     <NavegacionIa />
@@ -178,80 +258,134 @@ export default function PaginaWhatsapp() {
                     </div>
                 ) : (
                     <div className="mt-6 space-y-5">
+                        {/* Estado de la conexión */}
                         <Tarjeta>
                             <div className="flex flex-wrap items-center justify-between gap-3">
                                 <div className="flex items-center gap-3">
-                                    <span className="flex size-11 items-center justify-center rounded-xl bg-emerald-400/10 text-emerald-300">
-                                        <MessageCircle className="size-5" />
+                                    <span
+                                        className={`flex size-11 items-center justify-center rounded-xl ${
+                                            cuenta?.configurada
+                                                ? "bg-emerald-400/10 text-emerald-300"
+                                                : "bg-amber-400/10 text-amber-300"
+                                        }`}
+                                    >
+                                        {cuenta?.configurada ? (
+                                            <CheckCircle2 className="size-5" />
+                                        ) : (
+                                            <Link2 className="size-5" />
+                                        )}
                                     </span>
                                     <div>
                                         <h2 className="font-semibold text-foreground">
                                             Estado de la conexión
                                         </h2>
                                         <p className="mt-1 text-xs text-slate-500">
-                                            {cuenta?.numeroTelefono ??
-                                                "Sin número configurado"}
+                                            {ORIGEN_LABEL[cuenta?.origen ?? "ninguna"]}
                                         </p>
                                     </div>
                                 </div>
-                                <div className="flex items-center gap-2">
-                                    {cuenta ? (
-                                        <EtiquetaEstado estado={cuenta.estado} />
-                                    ) : null}
-                                    <button
-                                        type="button"
-                                        onClick={() => void verificar()}
-                                        disabled={verificando || !cuenta?.configurada}
-                                        className={claseBotonSecundario}
-                                    >
-                                        {verificando ? (
-                                            <LoaderCircle className="size-4 animate-spin" />
-                                        ) : (
-                                            <RefreshCcw className="size-4" />
-                                        )}
-                                        Verificar conexión
-                                    </button>
-                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => void verificar()}
+                                    disabled={verificando || !cuenta?.configurada}
+                                    className={claseBotonSecundario}
+                                >
+                                    {verificando ? (
+                                        <LoaderCircle className="size-4 animate-spin" />
+                                    ) : (
+                                        <RefreshCcw className="size-4" />
+                                    )}
+                                    Verificar conexión
+                                </button>
                             </div>
-                            {cuenta?.ultimoError ? (
-                                <p className="mt-3 text-sm text-rose-300">
-                                    {cuenta.ultimoError}
-                                </p>
-                            ) : null}
                             <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-3">
                                 <div>
                                     <dt className="text-xs text-slate-500">
-                                        Último mensaje recibido
+                                        Número emisor
                                     </dt>
                                     <dd className="mt-0.5 text-slate-300">
-                                        {formatoFecha(cuenta?.ultimoMensajeEn)}
+                                        {cuenta?.cuenta?.whatsappFrom ??
+                                            cuenta?.entorno.whatsappFrom ??
+                                            "—"}
                                     </dd>
                                 </div>
                                 <div>
                                     <dt className="text-xs text-slate-500">
-                                        Webhook verificado
+                                        Entorno
+                                    </dt>
+                                    <dd className="mt-0.5 text-slate-300">
+                                        {cuenta?.cuenta?.entorno ??
+                                            cuenta?.entorno.modo ??
+                                            "sandbox"}
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt className="text-xs text-slate-500">
+                                        Última verificación
                                     </dt>
                                     <dd className="mt-0.5 text-slate-300">
                                         {formatoFecha(
-                                            cuenta?.webhookVerificadoEn,
+                                            cuenta?.cuenta
+                                                ?.ultimaVerificacionEn,
                                         )}
                                     </dd>
                                 </div>
-                                <div>
-                                    <dt className="text-xs text-slate-500">
-                                        Token de acceso
-                                    </dt>
-                                    <dd className="mt-0.5 text-slate-300">
-                                        {cuenta?.tokenEnmascarado || "—"}
-                                    </dd>
-                                </div>
                             </dl>
+                            {cuenta?.cuenta?.ultimoError ? (
+                                <p className="mt-3 rounded-lg bg-rose-500/10 p-3 text-sm text-rose-300">
+                                    {cuenta.cuenta.ultimoError}
+                                </p>
+                            ) : null}
+                            {cuenta?.entorno.webhookUrl ? (
+                                <p className="mt-3 text-xs text-slate-500">
+                                    Webhook configurado:{" "}
+                                    <code className="text-indigo-300">
+                                        {cuenta.entorno.webhookUrl}
+                                    </code>
+                                </p>
+                            ) : null}
                         </Tarjeta>
 
-                        <form
-                            onSubmit={(evento) => void guardar(evento)}
-                            className="space-y-5"
-                        >
+                        {/* Preferencia de notificaciones */}
+                        <Tarjeta>
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                                <div className="flex items-center gap-3">
+                                    <span className="flex size-11 items-center justify-center rounded-xl bg-sky-400/10 text-sky-300">
+                                        <Bell className="size-5" />
+                                    </span>
+                                    <div>
+                                        <h2 className="font-semibold text-foreground">
+                                            Notificaciones de pedidos
+                                        </h2>
+                                        <p className="mt-1 text-xs text-slate-500">
+                                            Avisar al cliente por WhatsApp en
+                                            pago confirmado, preparación,
+                                            envío, entrega y cancelación.
+                                        </p>
+                                    </div>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => void alternarNotificaciones()}
+                                    disabled={guardandoNotif || !configIa}
+                                    className={
+                                        configIa?.notificarCambiosPedido
+                                            ? claseBotonPrimario
+                                            : claseBotonSecundario
+                                    }
+                                >
+                                    {guardandoNotif && (
+                                        <LoaderCircle className="size-4 animate-spin" />
+                                    )}
+                                    {configIa?.notificarCambiosPedido
+                                        ? "Activadas"
+                                        : "Desactivadas"}
+                                </button>
+                            </div>
+                        </Tarjeta>
+
+                        {/* Credenciales Twilio */}
+                        <form onSubmit={(e) => void guardarCuenta(e)} className="space-y-5">
                             <Tarjeta>
                                 <div className="flex items-center gap-3">
                                     <span className="flex size-11 items-center justify-center rounded-xl bg-indigo-400/10 text-indigo-300">
@@ -259,159 +393,191 @@ export default function PaginaWhatsapp() {
                                     </span>
                                     <div>
                                         <h2 className="font-semibold text-foreground">
-                                            Credenciales de la API
+                                            Credenciales de Twilio
                                         </h2>
                                         <p className="mt-1 text-xs text-slate-500">
-                                            Obtén estos datos en Meta for
-                                            Developers → WhatsApp → API
-                                            Setup.
+                                            Se guardan cifradas en la base de
+                                            datos. Si las dejas vacías se usan
+                                            las variables TWILIO_* del servidor.
                                         </p>
                                     </div>
                                 </div>
 
                                 <div className="mt-6 grid gap-4 sm:grid-cols-2">
                                     <Campo
-                                        etiqueta="Phone Number ID"
-                                        ayuda="Identificador del número emisor."
+                                        etiqueta="Account SID"
+                                        ayuda="Empieza por AC… (consola de Twilio)."
                                     >
                                         <input
-                                            required
-                                            value={phoneNumberId}
-                                            onChange={(evento) =>
-                                                setPhoneNumberId(
-                                                    evento.target.value,
-                                                )
+                                            value={formCuenta.accountSid}
+                                            onChange={(e) =>
+                                                setFormCuenta((a) => ({
+                                                    ...a,
+                                                    accountSid: e.target.value,
+                                                }))
                                             }
-                                            maxLength={40}
+                                            maxLength={60}
+                                            placeholder="ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
                                             className={claseInput}
                                         />
                                     </Campo>
                                     <Campo
-                                        etiqueta="WABA ID"
-                                        ayuda="Identificador de la cuenta de WhatsApp Business (opcional)."
-                                    >
-                                        <input
-                                            value={wabaId}
-                                            onChange={(evento) =>
-                                                setWabaId(evento.target.value)
-                                            }
-                                            maxLength={40}
-                                            className={claseInput}
-                                        />
-                                    </Campo>
-                                    <Campo
-                                        etiqueta="Número de teléfono"
-                                        ayuda="Formato internacional, ej.: 59899123456."
-                                    >
-                                        <input
-                                            value={numeroTelefono}
-                                            onChange={(evento) =>
-                                                setNumeroTelefono(
-                                                    evento.target.value,
-                                                )
-                                            }
-                                            maxLength={20}
-                                            placeholder="59899123456"
-                                            className={claseInput}
-                                        />
-                                    </Campo>
-                                    <Campo
-                                        etiqueta="Access Token"
+                                        etiqueta="Auth Token"
                                         ayuda={
-                                            cuenta?.tokenEnmascarado
-                                                ? `Guardado (${cuenta.tokenEnmascarado}). Escribe uno nuevo solo si quieres reemplazarlo.`
-                                                : "Token de acceso permanente de la API."
+                                            cuenta?.cuenta?.authTokenEnmascarado
+                                                ? `Guardado (${cuenta.cuenta.authTokenEnmascarado}). Escribe uno nuevo solo si quieres reemplazarlo.`
+                                                : "Token de autenticación de Twilio."
                                         }
                                     >
                                         <input
                                             type="password"
-                                            value={accessToken}
-                                            onChange={(evento) =>
-                                                setAccessToken(
-                                                    evento.target.value,
-                                                )
+                                            value={formCuenta.authToken}
+                                            onChange={(e) =>
+                                                setFormCuenta((a) => ({
+                                                    ...a,
+                                                    authToken: e.target.value,
+                                                }))
                                             }
-                                            maxLength={500}
+                                            maxLength={200}
                                             autoComplete="off"
                                             className={claseInput}
                                         />
                                     </Campo>
                                     <Campo
-                                        etiqueta="App Secret"
-                                        ayuda="Firma los eventos del webhook (X-Hub-Signature-256). También puede configurarse global con WHATSAPP_APP_SECRET."
+                                        etiqueta="Número emisor"
+                                        ayuda="Formato whatsapp:+1… o E.164."
                                     >
                                         <input
-                                            type="password"
-                                            value={appSecret}
-                                            onChange={(evento) =>
-                                                setAppSecret(
-                                                    evento.target.value,
-                                                )
+                                            value={formCuenta.whatsappFrom}
+                                            onChange={(e) =>
+                                                setFormCuenta((a) => ({
+                                                    ...a,
+                                                    whatsappFrom: e.target.value,
+                                                }))
                                             }
-                                            maxLength={300}
-                                            autoComplete="off"
+                                            maxLength={40}
+                                            placeholder="whatsapp:+17372508034"
                                             className={claseInput}
                                         />
                                     </Campo>
+                                    <Campo
+                                        etiqueta="Entorno"
+                                        ayuda="Sandbox usa las plantillas preaprobadas de Twilio; producción usa tus plantillas aprobadas."
+                                    >
+                                        <select
+                                            value={formCuenta.entorno}
+                                            onChange={(e) =>
+                                                setFormCuenta((a) => ({
+                                                    ...a,
+                                                    entorno: e.target.value as
+                                                        | "sandbox"
+                                                        | "production",
+                                                }))
+                                            }
+                                            className={claseInput}
+                                        >
+                                            <option value="sandbox">
+                                                Sandbox (pruebas)
+                                            </option>
+                                            <option value="production">
+                                                Producción
+                                            </option>
+                                        </select>
+                                    </Campo>
+                                    <Campo
+                                        etiqueta="Código Sandbox"
+                                        ayuda="Opcional: código de unión del Sandbox de Twilio."
+                                    >
+                                        <input
+                                            value={formCuenta.codigoSandbox}
+                                            onChange={(e) =>
+                                                setFormCuenta((a) => ({
+                                                    ...a,
+                                                    codigoSandbox: e.target.value,
+                                                }))
+                                            }
+                                            maxLength={60}
+                                            className={claseInput}
+                                        />
+                                    </Campo>
+                                    <div className="flex items-end pb-1">
+                                        <label className="flex items-center gap-2 text-sm text-slate-300">
+                                            <input
+                                                type="checkbox"
+                                                checked={formCuenta.activa}
+                                                onChange={(e) =>
+                                                    setFormCuenta((a) => ({
+                                                        ...a,
+                                                        activa: e.target.checked,
+                                                    }))
+                                                }
+                                                className="size-4 accent-indigo-500"
+                                            />
+                                            Cuenta activa
+                                        </label>
+                                    </div>
                                 </div>
                             </Tarjeta>
 
+                            {/* Mensaje de prueba */}
                             <Tarjeta>
                                 <div className="flex items-center gap-3">
-                                    <span className="flex size-11 items-center justify-center rounded-xl bg-amber-400/10 text-amber-300">
-                                        <ShieldCheck className="size-5" />
+                                    <span className="flex size-11 items-center justify-center rounded-xl bg-emerald-400/10 text-emerald-300">
+                                        <Send className="size-5" />
                                     </span>
                                     <div>
                                         <h2 className="font-semibold text-foreground">
-                                            Verificación del webhook
+                                            Mensaje de prueba
                                         </h2>
                                         <p className="mt-1 text-xs text-slate-500">
-                                            Meta necesita este token para
-                                            validar la URL del webhook.
+                                            Envía un WhatsApp real al número que
+                                            indiques con las credenciales
+                                            actuales.
                                         </p>
                                     </div>
                                 </div>
                                 <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-end">
                                     <div className="flex-1">
-                                        <Campo etiqueta="Verify Token">
+                                        <Campo etiqueta="Teléfono destino">
                                             <input
-                                                value={verifyToken}
-                                                onChange={(evento) =>
-                                                    setVerifyToken(
-                                                        evento.target.value,
+                                                value={telefonoPrueba}
+                                                onChange={(e) =>
+                                                    setTelefonoPrueba(
+                                                        e.target.value,
                                                     )
                                                 }
-                                                maxLength={120}
-                                                className={`${claseInput} font-mono text-xs`}
+                                                placeholder="095 227 806 o +59895227806"
+                                                maxLength={30}
+                                                className={claseInput}
                                             />
                                         </Campo>
                                     </div>
                                     <button
                                         type="button"
-                                        onClick={() => void generarToken()}
+                                        onClick={() => void probarEnvio()}
+                                        disabled={probando}
                                         className={claseBotonSecundario}
                                     >
-                                        Generar token
+                                        {probando ? (
+                                            <LoaderCircle className="size-4 animate-spin" />
+                                        ) : (
+                                            <MessageCircle className="size-4" />
+                                        )}
+                                        Enviar prueba
                                     </button>
                                 </div>
-                                <p className="mt-4 rounded-lg bg-white/[0.03] p-3 text-xs leading-5 text-slate-400">
-                                    URL del webhook para configurar en Meta:{" "}
-                                    <code className="text-indigo-300">
-                                        /api/ia/webhook/whatsapp
-                                    </code>{" "}
-                                    (GET para verificación, POST para eventos;
-                                    suscrito al campo{" "}
-                                    <code className="text-indigo-300">
-                                        messages
-                                    </code>
-                                    ).
-                                </p>
                             </Tarjeta>
 
                             <MensajeError texto={error} />
                             <MensajeExito texto={mensaje} />
 
-                            <div className="flex justify-end">
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                                <Link
+                                    href="/whatsapp"
+                                    className="text-sm text-indigo-300 hover:underline"
+                                >
+                                    Ver bandeja de conversaciones y errores de envío →
+                                </Link>
                                 <button
                                     type="submit"
                                     disabled={guardando}

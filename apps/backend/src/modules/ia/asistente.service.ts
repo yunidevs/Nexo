@@ -41,6 +41,7 @@ import {
 import {
     enviarMensajeTwilio,
     resolverCredencialesTwilio,
+    urlEstadoTwilio,
 } from "../whatsapp/twilio.js";
 
 /**
@@ -468,6 +469,7 @@ export function createAsistenteService(deps: DependenciasAsistente) {
                     credencialesTwilio,
                     `+${conversacion.telefono}`,
                     texto,
+                    urlEstadoTwilio(config) ?? undefined,
                 );
                 return { messageId: envio.sid };
             }

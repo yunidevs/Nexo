@@ -1,4 +1,8 @@
-import type { PrismaClient } from "@prisma/client";
+import {
+    DireccionMensajeWhatsapp,
+    EstadoMensajeWhatsapp,
+    type PrismaClient,
+} from "@prisma/client";
 import type { AppConfig } from "../../config.js";
 import { descifrarSecreto } from "../comun/cifrado.js";
 import {
@@ -10,9 +14,11 @@ import {
     credencialesTwilioDesdeEnv,
     enviarMensajeTwilio,
     enviarMensajeTwilioTemplate,
+    esErrorSinSesion,
     normalizarTelefonoE164,
     resolverCredencialesTwilio,
     telefonoADigitos,
+    urlEstadoTwilio,
     type CredencialesTwilio,
 } from "./twilio.js";
 
@@ -34,6 +40,61 @@ export type CanalNotificacion = "cloud" | "twilio";
 export interface ResultadoNotificacion {
     canal: CanalNotificacion;
     messageId?: string;
+}
+
+/**
+ * Registra el envío en la bandeja de WhatsApp (ConversacionWhatsapp +
+ * MensajeWhatsapp) para que el operador vea el historial y los errores.
+ * Best-effort: un fallo de persistencia nunca rompe el envío.
+ */
+async function registrarSalidaBandeja(
+    prisma: PrismaClient,
+    entrada: {
+        empresaId: string;
+        telefonoE164: string;
+        cuerpo: string;
+        estado: EstadoMensajeWhatsapp;
+        twilioMessageSid?: string | undefined;
+        codigoError?: string | undefined;
+        errorMensaje?: string | undefined;
+    },
+): Promise<void> {
+    try {
+        const conversacion = await prisma.conversacionWhatsapp.upsert({
+            where: {
+                empresaId_telefono: {
+                    empresaId: entrada.empresaId,
+                    telefono: entrada.telefonoE164,
+                },
+            },
+            create: {
+                empresaId: entrada.empresaId,
+                telefono: entrada.telefonoE164,
+                ultimoMensaje: entrada.cuerpo.slice(0, 500),
+                ultimoMensajeEn: new Date(),
+            },
+            update: {
+                ultimoMensaje: entrada.cuerpo.slice(0, 500),
+                ultimoMensajeEn: new Date(),
+            },
+            select: { id: true },
+        });
+        await prisma.mensajeWhatsapp.create({
+            data: {
+                empresaId: entrada.empresaId,
+                conversacionId: conversacion.id,
+                twilioMessageSid: entrada.twilioMessageSid ?? null,
+                direccion: DireccionMensajeWhatsapp.SALIENTE,
+                cuerpo: entrada.cuerpo.slice(0, 4000),
+                estado: entrada.estado,
+                codigoError: entrada.codigoError ?? null,
+                errorMensaje: entrada.errorMensaje ?? null,
+            },
+        });
+    } catch {
+        // La notificación ya se envió (o falló en Twilio); el registro es
+        // informativo y no debe propagarse como error.
+    }
 }
 
 async function credencialesCloudEmpresa(
@@ -187,27 +248,77 @@ export async function enviarNotificacionWhatsapp(
         : credencialesTwilioDesdeEnv(deps.config);
     if (twilio) {
         const e164 = `+${digitos}`;
-        // Twilio exige plantilla de contenido para mensajes iniciados por
-        // la empresa fuera de la ventana de 24 h (error 21654). El SID y
-        // las variables dependen del entorno (sandbox/production); si no
-        // hay plantilla configurada se intenta texto libre (solo funciona
-        // dentro de la ventana de sesión).
+        const statusCallback = urlEstadoTwilio(deps.config) ?? undefined;
+        // Primero se intenta texto libre: dentro de la ventana de sesión de
+        // 24 h (el cliente escribió antes) Twilio acepta el cuerpo real del
+        // mensaje. Si lo rechaza con 21654 (sin sesión) y hay plantilla
+        // configurada, se cae a la plantilla del entorno activo.
         const plantilla = plantillaNotificacionTwilio(
             deps.config,
             texto,
             entrada.plantilla,
+            twilio.entorno,
         );
-        if (plantilla) {
+        const registrarFallo = async (error: unknown) => {
+            if (entrada.empresaId) {
+                await registrarSalidaBandeja(deps.prisma, {
+                    empresaId: entrada.empresaId,
+                    telefonoE164: e164,
+                    cuerpo: texto,
+                    estado: EstadoMensajeWhatsapp.FALLIDO,
+                    errorMensaje:
+                        error instanceof Error
+                            ? error.message.slice(0, 300)
+                            : String(error).slice(0, 300),
+                });
+            }
+        };
+        try {
+            const envio = await enviarMensajeTwilio(
+                twilio,
+                e164,
+                texto,
+                statusCallback,
+            );
+            if (entrada.empresaId) {
+                await registrarSalidaBandeja(deps.prisma, {
+                    empresaId: entrada.empresaId,
+                    telefonoE164: e164,
+                    cuerpo: texto,
+                    estado: EstadoMensajeWhatsapp.ENVIADO,
+                    twilioMessageSid: envio.sid,
+                });
+            }
+            return { canal: "twilio", messageId: envio.sid };
+        } catch (error) {
+            if (!plantilla || !esErrorSinSesion(error)) {
+                await registrarFallo(error);
+                throw error;
+            }
+            // Sin ventana de sesión: reintento obligatorio por plantilla.
+        }
+        try {
             const envio = await enviarMensajeTwilioTemplate(
                 twilio,
                 e164,
-                plantilla.contentSid,
-                plantilla.contentVariables,
+                plantilla!.contentSid,
+                plantilla!.contentVariables,
+                statusCallback,
             );
+            if (entrada.empresaId) {
+                await registrarSalidaBandeja(deps.prisma, {
+                    empresaId: entrada.empresaId,
+                    telefonoE164: e164,
+                    cuerpo: texto,
+                    estado: EstadoMensajeWhatsapp.ENVIADO,
+                    twilioMessageSid: envio.sid,
+                });
+            }
             return { canal: "twilio", messageId: envio.sid };
+        } catch (error) {
+            await registrarFallo(error);
+            throw error;
         }
-        const envio = await enviarMensajeTwilio(twilio, e164, texto);
-        return { canal: "twilio", messageId: envio.sid };
     }
 
     return null;

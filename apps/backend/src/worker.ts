@@ -6,6 +6,7 @@ import { loadConfig } from "./config.js";
 import { createMarketplaceService } from "./modules/marketplace/marketplace.service.js";
 import { createAsistenteService } from "./modules/ia/asistente.service.js";
 import { createAutomatizacionService } from "./modules/ia/automatizacion.service.js";
+import { reintentarEventosN8nPendientes } from "./modules/n8n/n8n.service.js";
 import { enviarCorreoSmtp, type DatosCorreo } from "./lib/correo.js";
 import { redisPing, redisUrl } from "./lib/redis.js";
 
@@ -93,6 +94,16 @@ registrarTarea({
     nombre: "ia-recordatorios",
     intervaloMs: 60 * 60_000,
     ejecutar: () => automatizacionService.enviarRecordatoriosOportunidades(),
+});
+
+// Reintento de eventos n8n cuya entrega falló (n8n caído, timeout,
+// reinicio del API). El payload queda persistido en
+// eventos_notificacion_n8n; sin este barrido un evento fallido solo se
+// recuperaría si la transición de estado se volviera a disparar.
+registrarTarea({
+    nombre: "n8n-eventos-pendientes",
+    intervaloMs: 60_000,
+    ejecutar: () => reintentarEventosN8nPendientes({ prisma, config }),
 });
 
 // Con Redis configurado, el worker también consume la cola de correos:

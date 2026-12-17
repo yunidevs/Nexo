@@ -43,6 +43,7 @@ export function createWhatsappRoutes(
     router.get("/cuenta", controller.obtenerCuenta);
     router.put("/cuenta", controller.guardarCuenta);
     router.post("/cuenta/verificar", controller.verificarCuenta);
+    router.post("/cuenta/probar", controller.probarEnvio);
 
     return router;
 }

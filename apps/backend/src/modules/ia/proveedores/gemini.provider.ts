@@ -26,7 +26,7 @@ const respuestaGeminiSchema = z.object({
                                         .object({
                                             name: z.string(),
                                             args: z
-                                                .record(z.unknown())
+                                                .record(z.string(), z.unknown())
                                                 .optional(),
                                         })
                                         .optional(),

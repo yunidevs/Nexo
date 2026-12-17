@@ -61,6 +61,7 @@ const cuentaSchema = z
         authToken: z.string().trim().max(200).optional(),
         whatsappFrom: z.string().trim().max(40).optional(),
         codigoSandbox: z.string().trim().max(60).nullable().optional(),
+        entorno: z.enum(["sandbox", "production"]).optional(),
         activa: z.boolean().optional(),
     })
     .strict();
@@ -179,6 +180,27 @@ export function createWhatsappController(servicio: WhatsappService) {
         res.json({ exito: datos.ok, datos });
     };
 
+    const probarEnvioSchema = z
+        .object({ telefono: z.string().trim().min(5).max(30) })
+        .strict();
+
+    const probarEnvio: RequestHandler = async (req, res) => {
+        const usuario = requireIdentity(req.usuario);
+        const cuerpo = probarEnvioSchema.safeParse(req.body);
+        if (!cuerpo.success) {
+            throw new AppError(
+                "DATOS_INVALIDOS",
+                "Indica un número de teléfono válido.",
+                400,
+            );
+        }
+        const datos = await servicio.probarEnvio(
+            usuario.empresaId,
+            cuerpo.data.telefono,
+        );
+        res.json({ exito: datos.ok, datos });
+    };
+
     return {
         recibirWebhook,
         recibirEstado,
@@ -190,5 +212,6 @@ export function createWhatsappController(servicio: WhatsappService) {
         obtenerCuenta,
         guardarCuenta,
         verificarCuenta,
+        probarEnvio,
     };
 }
