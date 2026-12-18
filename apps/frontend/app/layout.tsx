@@ -28,10 +28,16 @@ export const metadata: Metadata = {
   },
   description:
     "Gestiona clientes, productos, inventario, ventas y operaciones de tu empresa desde Nexo ERP.",
+  alternates: {
+    canonical: "/",
+  },
   openGraph: {
     siteName: "Nexo ERP",
     type: "website",
     locale: "es_UY",
+  },
+  twitter: {
+    card: "summary_large_image",
   },
 };
 

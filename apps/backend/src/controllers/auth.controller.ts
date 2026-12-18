@@ -235,12 +235,68 @@ export const createAuthController = (
     };
 
     // ========================================================
+    // RENOVAR SESIÓN
+    // ========================================================
+    // El JWT dura sessionDurationSeconds; el frontend llama aquí de forma
+    // periódica para renovar la cookie de forma deslizante mientras el
+    // usuario está activo. Si la sesión ya no es válida (usuario
+    // desactivado o empresa cambiada) responde 401.
+
+    const renovarSesion: RequestHandler = async (req, res, next) => {
+        try {
+            const usuario = req.usuario;
+
+            if (!usuario) {
+                throw new AppError(
+                    "NO_AUTENTICADO",
+                    "Debes iniciar sesión para continuar.",
+                    401,
+                );
+            }
+
+            const actualizado = await authService.renovarSesion(
+                usuario.id,
+                usuario.empresaId,
+            );
+
+            if (!actualizado) {
+                throw new AppError(
+                    "SESION_INVALIDA",
+                    "La sesión ya no es válida.",
+                    401,
+                );
+            }
+
+            const token = await authService.createToken(actualizado);
+
+            res.cookie("nexo_sesion", token, cookieOptions);
+
+            res.json({
+                exito: true,
+                datos: { usuario: actualizado },
+                mensaje: "La sesión se renovó correctamente.",
+            });
+
+        } catch (error) {
+            next(error);
+        }
+    };
+
+    // ========================================================
     // CERRAR SESIÓN
     // ========================================================
 
     const cerrarSesion: RequestHandler = (_req, res, next) => {
         try {
+            // Se limpian ambas cookies de sesión (empresa y comprador) para
+            // que cerrar sesión en un flujo no deje viva la otra.
             res.clearCookie("nexo_sesion", {
+                httpOnly: cookieOptions.httpOnly,
+                secure: cookieOptions.secure,
+                sameSite: cookieOptions.sameSite,
+                path: cookieOptions.path,
+            });
+            res.clearCookie("nexo_cliente", {
                 httpOnly: cookieOptions.httpOnly,
                 secure: cookieOptions.secure,
                 sameSite: cookieOptions.sameSite,
@@ -267,6 +323,7 @@ export const createAuthController = (
         solicitarRecuperacion,
         restablecerContrasena,
         perfil,
+        renovarSesion,
         cerrarSesion,
     };
 };

@@ -3,6 +3,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { EncabezadoPagina } from "@/app/components/encabezado-pagina";
 import {
+    FilaDato,
+    TarjetaListado,
+} from "@/app/components/tarjeta-listado";
+import {
     apiIa,
     claseBotonSecundario,
     Esqueleto,
@@ -167,8 +171,9 @@ export default function PaginaRegistros() {
                                 No hay ejecuciones registradas.
                             </p>
                         ) : (
-                            <div className="overflow-x-auto">
-                                <table className="w-full text-sm">
+                            <>
+                            <div className="hidden overflow-x-auto sm:block">
+                                <table className="w-full min-w-[620px] text-sm">
                                     <thead>
                                         <tr className="border-b border-white/[0.08] text-left text-xs uppercase tracking-wide text-slate-500">
                                             <th className="px-4 py-3 font-medium">
@@ -225,6 +230,47 @@ export default function PaginaRegistros() {
                                     </tbody>
                                 </table>
                             </div>
+                            <ul className="space-y-3 p-4 sm:hidden">
+                                {ejecuciones.map((ejecucion) => (
+                                    <TarjetaListado
+                                        key={ejecucion.id}
+                                        titulo={
+                                            <span className="font-mono text-[13px]">
+                                                {ejecucion.herramienta}
+                                            </span>
+                                        }
+                                        subtitulo={formatoFecha(
+                                            ejecucion.creadaEn,
+                                        )}
+                                        insignia={
+                                            <EtiquetaEstado
+                                                estado={ejecucion.estado}
+                                            />
+                                        }
+                                    >
+                                        <FilaDato etiqueta="Conversación">
+                                            {ejecucion.conversacion
+                                                ?.telefono ?? "—"}
+                                        </FilaDato>
+                                        <FilaDato
+                                            etiqueta="Duración"
+                                            numerico
+                                        >
+                                            {ejecucion.duracionMs !== null
+                                                ? `${ejecucion.duracionMs} ms`
+                                                : "—"}
+                                        </FilaDato>
+                                        {ejecucion.error ? (
+                                            <FilaDato etiqueta="Error">
+                                                <span className="text-rose-300/80">
+                                                    {ejecucion.error}
+                                                </span>
+                                            </FilaDato>
+                                        ) : null}
+                                    </TarjetaListado>
+                                ))}
+                            </ul>
+                            </>
                         )
                     ) : pestana === "transferencias" ? (
                         transferencias.length === 0 ? (

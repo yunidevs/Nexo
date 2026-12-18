@@ -16,6 +16,10 @@ import type { LucideIcon } from "lucide-react";
 import { usePerfilWorkspace } from "@/app/components/workspace-shell";
 import { apiRequest } from "@/app/lib/api";
 import { EncabezadoPagina } from "@/app/components/encabezado-pagina";
+import {
+    FilaDato,
+    TarjetaListado,
+} from "@/app/components/tarjeta-listado";
 
 type TipoReporte =
     | "ventas"
@@ -716,7 +720,7 @@ export default function ReportesPage() {
     const IconoReporte = reporteActual.icono;
 
     return (
-        <main className="mx-auto w-full max-w-[1440px] p-4 sm:p-6">
+        <div className="mx-auto w-full max-w-[1440px] p-4 sm:p-6">
             <EncabezadoPagina
                 kicker="Análisis del negocio"
                 titulo="Reportes"
@@ -893,15 +897,13 @@ export default function ReportesPage() {
                         </div>
                     </div>
                 ) : (
+                <>
                 <div
-                    className="overflow-x-auto"
+                    className="hidden overflow-x-auto sm:block"
                     role="region"
                     aria-label="Tabla del reporte; desplazamiento horizontal"
                     tabIndex={0}
                 >
-                    <p className="px-5 py-2 text-xs text-slate-400 sm:hidden">
-                        Desliza horizontalmente para ver todas las columnas.
-                    </p>
                     <table className="w-full min-w-[760px] text-left text-xs">
                             <thead className="bg-white/[0.02] text-[10px] uppercase tracking-[0.1em] text-slate-500">
                                 <tr>
@@ -959,8 +961,48 @@ export default function ReportesPage() {
                             </tbody>
                         </table>
                     </div>
+
+                    {cargando ? (
+                        <p className="flex items-center justify-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.02] px-4 py-10 text-sm text-slate-400 sm:hidden">
+                            <LoaderCircle className="size-4 animate-spin" />
+                            Cargando datos del reporte…
+                        </p>
+                    ) : filasFiltradas.length === 0 ? (
+                        <p className="rounded-xl border border-white/[0.08] bg-white/[0.02] px-4 py-10 text-center text-sm text-slate-400 sm:hidden">
+                            No hay registros para los filtros seleccionados.
+                        </p>
+                    ) : (
+                        <ul className="space-y-3 sm:hidden">
+                            {filasFiltradas.map((fila) => (
+                                <TarjetaListado
+                                    key={fila.id}
+                                    titulo={String(fila.celdas[0] ?? "")}
+                                    subtitulo={
+                                        fila.celdas.length > 1
+                                            ? String(fila.celdas[1] ?? "")
+                                            : undefined
+                                    }
+                                >
+                                    {reporteActual.columnas
+                                        .slice(2)
+                                        .map((columna, indice) => (
+                                            <FilaDato
+                                                key={`${fila.id}-${columna}-${indice}`}
+                                                etiqueta={columna}
+                                            >
+                                                {String(
+                                                    fila.celdas[indice + 2] ??
+                                                        "—",
+                                                )}
+                                            </FilaDato>
+                                        ))}
+                                </TarjetaListado>
+                            ))}
+                        </ul>
+                    )}
+                </>
                 )}
             </section>
-        </main>
+        </div>
     );
 }

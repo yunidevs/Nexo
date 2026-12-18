@@ -6,6 +6,9 @@ import { VistaTienda } from "./vista-tienda";
 
 type Params = { params: Promise<{ slug: string }> };
 
+const SITIO =
+    process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+
 async function obtenerTienda(slug: string) {
     try {
         const datos = await apiRequest(
@@ -55,7 +58,7 @@ export default async function PaginaTiendaMarketplace({ params }: Params) {
         "@context": "https://schema.org",
         "@type": "Store",
         name: tienda.nombre,
-        url: `/marketplace/tienda/${tienda.slug}`,
+        url: `${SITIO}/marketplace/tienda/${tienda.slug}`,
     };
 
     return (

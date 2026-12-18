@@ -3,6 +3,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiRequest } from "@/app/lib/api";
 import { EncabezadoPagina } from "@/app/components/encabezado-pagina";
+import {
+    FilaDato,
+    TarjetaListado,
+} from "@/app/components/tarjeta-listado";
 
 type Pestana = "balance" | "resultados" | "asientos" | "cuentas";
 
@@ -144,7 +148,7 @@ export default function PaginaContabilidad() {
     ];
 
     return (
-        <div className="mx-auto w-full max-w-6xl px-4 py-5 sm:px-6 lg:px-8">
+        <div className="mx-auto w-full max-w-6xl">
             <EncabezadoPagina
                 kicker="Finanzas"
                 titulo="Contabilidad"
@@ -160,23 +164,23 @@ export default function PaginaContabilidad() {
                             setPestana(item.id);
                             setPaginaAsientos(1);
                         }}
-                        className={`rounded-lg px-3 py-1.5 text-[13px] font-medium transition ${
+                        className={`rounded-lg px-3 py-1.5 text-[13px] font-medium transition max-lg:min-h-10 ${
                             pestana === item.id
-                                ? "bg-slate-900 text-white"
-                                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                                ? "bg-foreground text-background"
+                                : "bg-white/[0.04] text-slate-300 ring-1 ring-white/10 hover:bg-white/[0.07]"
                         }`}
                     >
                         {item.nombre}
                     </button>
                 ))}
                 {pestana !== "cuentas" && (
-                    <div className="ml-auto flex items-center gap-2 text-[12px] text-slate-500">
+                    <div className="ml-auto flex items-center gap-2 text-[12px] text-slate-400">
                         {pestana === "resultados" && (
                             <input
                                 type="date"
                                 value={desde}
                                 onChange={(e) => setDesde(e.target.value)}
-                                className="rounded-md border border-slate-200 px-2 py-1"
+                                className="h-9 rounded-lg border border-white/10 bg-surface px-2 text-xs text-slate-200 outline-none focus:border-indigo-400/50"
                                 aria-label="Desde"
                             />
                         )}
@@ -184,7 +188,7 @@ export default function PaginaContabilidad() {
                             type="date"
                             value={hasta}
                             onChange={(e) => setHasta(e.target.value)}
-                            className="rounded-md border border-slate-200 px-2 py-1"
+                            className="h-9 rounded-lg border border-white/10 bg-surface px-2 text-xs text-slate-200 outline-none focus:border-indigo-400/50"
                             aria-label="Hasta"
                         />
                     </div>
@@ -192,7 +196,7 @@ export default function PaginaContabilidad() {
             </div>
 
             {error && (
-                <p className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-[13px] text-red-700">
+                <p className="mt-4 rounded-lg border border-rose-500/20 bg-rose-500/[0.06] px-3 py-2 text-[13px] text-rose-300">
                     {error}
                 </p>
             )}
@@ -211,27 +215,33 @@ export default function PaginaContabilidad() {
                         ].map(([label, valor]) => (
                             <div
                                 key={label as string}
-                                className="rounded-xl border border-slate-200 bg-white p-4"
+                                className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-4"
                             >
-                                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
                                     {label}
                                 </p>
-                                <p className="mt-1 text-lg font-semibold text-slate-900">
+                                <p className="mt-1 text-lg font-semibold text-foreground">
                                     {formatoMoneda(valor as string)}
                                 </p>
                             </div>
                         ))}
                     </div>
                     {Number(balance.diferencia) !== 0 && (
-                        <p className="rounded-lg bg-amber-50 px-3 py-2 text-[13px] text-amber-800">
+                        <p className="rounded-lg border border-amber-500/20 bg-amber-500/[0.06] px-3 py-2 text-[13px] text-amber-300">
                             El balance no cuadra: diferencia de{" "}
                             {formatoMoneda(balance.diferencia)}.
                         </p>
                     )}
-                    <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-                        <table className="w-full text-[13px]">
+                    <div className="overflow-hidden rounded-xl border border-white/[0.08] bg-white/[0.02]">
+                        <div
+                            className="hidden overflow-x-auto sm:block"
+                            role="region"
+                            aria-label="Tabla de balance general; desplazamiento horizontal"
+                            tabIndex={0}
+                        >
+                        <table className="w-full min-w-[640px] text-[13px]">
                             <thead>
-                                <tr className="border-b border-slate-200 text-left text-[11px] uppercase tracking-wide text-slate-500">
+                                <tr className="border-b border-white/[0.08] bg-white/[0.025] text-left text-[11px] uppercase tracking-wide text-slate-500">
                                     <th className="px-4 py-2.5">Código</th>
                                     <th className="px-4 py-2.5">Cuenta</th>
                                     <th className="px-4 py-2.5">Tipo</th>
@@ -244,28 +254,57 @@ export default function PaginaContabilidad() {
                                 {balance.cuentas.map((cuenta) => (
                                     <tr
                                         key={cuenta.cuentaId}
-                                        className="border-b border-slate-100 last:border-0"
+                                        className="border-b border-white/[0.05] last:border-0"
                                     >
-                                        <td className="px-4 py-2 font-mono text-[12px]">
+                                        <td className="px-4 py-2 font-mono text-[12px] text-slate-400">
                                             {cuenta.codigo}
                                         </td>
-                                        <td className="px-4 py-2">{cuenta.nombre}</td>
-                                        <td className="px-4 py-2 text-slate-500">
+                                        <td className="px-4 py-2 text-slate-200">{cuenta.nombre}</td>
+                                        <td className="px-4 py-2 text-slate-400">
                                             {ETIQUETAS_TIPO[cuenta.tipo] ?? cuenta.tipo}
                                         </td>
-                                        <td className="px-4 py-2 text-right">
+                                        <td className="px-4 py-2 text-right text-slate-300">
                                             {formatoMoneda(cuenta.debe)}
                                         </td>
-                                        <td className="px-4 py-2 text-right">
+                                        <td className="px-4 py-2 text-right text-slate-300">
                                             {formatoMoneda(cuenta.haber)}
                                         </td>
-                                        <td className="px-4 py-2 text-right font-medium">
+                                        <td className="px-4 py-2 text-right font-medium text-foreground">
                                             {formatoMoneda(cuenta.saldo)}
                                         </td>
                                     </tr>
                                 ))}
                             </tbody>
                         </table>
+                        </div>
+
+                        {balance.cuentas.length === 0 ? (
+                            <p className="px-5 py-10 text-center text-sm text-slate-400 sm:hidden">
+                                Sin cuentas para mostrar.
+                            </p>
+                        ) : (
+                            <ul className="space-y-3 p-4 sm:hidden">
+                                {balance.cuentas.map((cuenta) => (
+                                    <TarjetaListado
+                                        key={cuenta.cuentaId}
+                                        titulo={cuenta.nombre}
+                                        subtitulo={`${cuenta.codigo} · ${ETIQUETAS_TIPO[cuenta.tipo] ?? cuenta.tipo}`}
+                                    >
+                                        <FilaDato etiqueta="Debe" numerico>
+                                            {formatoMoneda(cuenta.debe)}
+                                        </FilaDato>
+                                        <FilaDato etiqueta="Haber" numerico>
+                                            {formatoMoneda(cuenta.haber)}
+                                        </FilaDato>
+                                        <FilaDato etiqueta="Saldo" numerico>
+                                            <span className="font-semibold text-foreground">
+                                                {formatoMoneda(cuenta.saldo)}
+                                            </span>
+                                        </FilaDato>
+                                    </TarjetaListado>
+                                ))}
+                            </ul>
+                        )}
                     </div>
                 </div>
             )}
@@ -279,12 +318,12 @@ export default function PaginaContabilidad() {
                     ].map(([label, valor]) => (
                         <div
                             key={label as string}
-                            className="rounded-xl border border-slate-200 bg-white p-4"
+                            className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-4"
                         >
-                            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
                                 {label}
                             </p>
-                            <p className="mt-1 text-lg font-semibold text-slate-900">
+                            <p className="mt-1 text-lg font-semibold text-foreground">
                                 {formatoMoneda(valor as string)}
                             </p>
                         </div>
@@ -295,41 +334,41 @@ export default function PaginaContabilidad() {
             {!cargando && !error && pestana === "asientos" && (
                 <div className="mt-5 space-y-3">
                     {asientos.length === 0 && (
-                        <p className="text-[13px] text-slate-500">
+                        <p className="text-[13px] text-slate-400">
                             No hay asientos en el período seleccionado.
                         </p>
                     )}
                     {asientos.map((asiento) => (
                         <details
                             key={asiento.id}
-                            className="rounded-xl border border-slate-200 bg-white"
+                            className="rounded-xl border border-white/[0.08] bg-white/[0.02]"
                         >
-                            <summary className="flex cursor-pointer items-center justify-between px-4 py-3 text-[13px]">
-                                <span className="font-medium text-slate-800">
+                            <summary className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3 text-[13px]">
+                                <span className="font-medium text-slate-200">
                                     {asiento.descripcion}
                                 </span>
-                                <span className="text-slate-500">
+                                <span className="shrink-0 text-slate-400">
                                     {formatoFecha(asiento.fecha)}
                                 </span>
                             </summary>
-                            <table className="w-full border-t border-slate-100 text-[13px]">
+                            <table className="w-full border-t border-white/[0.06] text-[13px]">
                                 <tbody>
                                     {asiento.lineas.map((linea, i) => (
                                         <tr
                                             key={i}
-                                            className="border-b border-slate-50 last:border-0"
+                                            className="border-b border-white/[0.04] last:border-0"
                                         >
                                             <td className="px-4 py-2">
-                                                <span className="font-mono text-[12px] text-slate-500">
+                                                <span className="font-mono text-[12px] text-slate-400">
                                                     {linea.cuentaCodigo}
                                                 </span>{" "}
-                                                {linea.cuentaNombre}
+                                                <span className="text-slate-300">{linea.cuentaNombre}</span>
                                             </td>
-                                            <td className="px-4 py-2 text-right">
+                                            <td className="px-4 py-2 text-right text-slate-300">
                                                 {Number(linea.debe) > 0 &&
                                                     formatoMoneda(linea.debe)}
                                             </td>
-                                            <td className="px-4 py-2 text-right">
+                                            <td className="px-4 py-2 text-right text-slate-300">
                                                 {Number(linea.haber) > 0 &&
                                                     formatoMoneda(linea.haber)}
                                             </td>
@@ -345,18 +384,18 @@ export default function PaginaContabilidad() {
                                 type="button"
                                 disabled={paginaAsientos <= 1}
                                 onClick={() => setPaginaAsientos((p) => p - 1)}
-                                className="rounded-md border border-slate-200 px-3 py-1 disabled:opacity-40"
+                                className="rounded-md border border-white/10 bg-white/[0.03] px-3 py-1.5 text-slate-300 hover:bg-white/[0.07] disabled:opacity-40"
                             >
                                 Anterior
                             </button>
-                            <span className="text-slate-500">
+                            <span className="text-slate-400">
                                 {paginaAsientos} / {totalPaginas}
                             </span>
                             <button
                                 type="button"
                                 disabled={paginaAsientos >= totalPaginas}
                                 onClick={() => setPaginaAsientos((p) => p + 1)}
-                                className="rounded-md border border-slate-200 px-3 py-1 disabled:opacity-40"
+                                className="rounded-md border border-white/10 bg-white/[0.03] px-3 py-1.5 text-slate-300 hover:bg-white/[0.07] disabled:opacity-40"
                             >
                                 Siguiente
                             </button>
@@ -366,10 +405,16 @@ export default function PaginaContabilidad() {
             )}
 
             {!cargando && !error && pestana === "cuentas" && (
-                <div className="mt-5 overflow-x-auto rounded-xl border border-slate-200 bg-white">
-                    <table className="w-full text-[13px]">
+                <div className="mt-5 overflow-hidden rounded-xl border border-white/[0.08] bg-white/[0.02]">
+                    <div
+                        className="hidden overflow-x-auto sm:block"
+                        role="region"
+                        aria-label="Tabla de plan de cuentas; desplazamiento horizontal"
+                        tabIndex={0}
+                    >
+                    <table className="w-full min-w-[560px] text-[13px]">
                         <thead>
-                            <tr className="border-b border-slate-200 text-left text-[11px] uppercase tracking-wide text-slate-500">
+                            <tr className="border-b border-white/[0.08] bg-white/[0.025] text-left text-[11px] uppercase tracking-wide text-slate-500">
                                 <th className="px-4 py-2.5">Código</th>
                                 <th className="px-4 py-2.5">Cuenta</th>
                                 <th className="px-4 py-2.5">Tipo</th>
@@ -380,23 +425,46 @@ export default function PaginaContabilidad() {
                             {cuentas.map((cuenta) => (
                                 <tr
                                     key={cuenta.id}
-                                    className="border-b border-slate-100 last:border-0"
+                                    className="border-b border-white/[0.05] last:border-0"
                                 >
-                                    <td className="px-4 py-2 font-mono text-[12px]">
+                                    <td className="px-4 py-2 font-mono text-[12px] text-slate-400">
                                         {cuenta.codigo}
                                     </td>
-                                    <td className="px-4 py-2">{cuenta.nombre}</td>
-                                    <td className="px-4 py-2 text-slate-500">
+                                    <td className="px-4 py-2 text-slate-200">{cuenta.nombre}</td>
+                                    <td className="px-4 py-2 text-slate-400">
                                         {ETIQUETAS_TIPO[cuenta.tipo] ?? cuenta.tipo}
                                     </td>
-                                    <td className="px-4 py-2 text-slate-500">
+                                    <td className="px-4 py-2 text-slate-400">
                                         {cuenta.activa ? "Activa" : "Inactiva"}
                                         {cuenta.esSistema ? " · sistema" : ""}
                                     </td>
                                 </tr>
                             ))}
                         </tbody>
-                    </table>
+                        </table>
+                    </div>
+
+                    {cuentas.length === 0 ? (
+                        <p className="px-5 py-10 text-center text-sm text-slate-400 sm:hidden">
+                            Sin cuentas para mostrar.
+                        </p>
+                    ) : (
+                        <ul className="space-y-3 p-4 sm:hidden">
+                            {cuentas.map((cuenta) => (
+                                <TarjetaListado
+                                    key={cuenta.id}
+                                    titulo={cuenta.nombre}
+                                    subtitulo={`${cuenta.codigo} · ${ETIQUETAS_TIPO[cuenta.tipo] ?? cuenta.tipo}`}
+                                    insignia={
+                                        <span className="rounded-full bg-white/[0.06] px-2.5 py-1 text-[11px] font-medium text-slate-300">
+                                            {cuenta.activa ? "Activa" : "Inactiva"}
+                                            {cuenta.esSistema ? " · sistema" : ""}
+                                        </span>
+                                    }
+                                />
+                            ))}
+                        </ul>
+                    )}
                 </div>
             )}
         </div>

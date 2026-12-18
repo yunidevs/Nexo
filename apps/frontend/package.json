@@ -6,7 +6,8 @@
     "dev": "node --max-old-space-size=8192 ../../node_modules/next/dist/bin/next dev",
     "build": "node --max-old-space-size=8192 ../../node_modules/next/dist/bin/next build",
     "start": "node --max-old-space-size=8192 ../../node_modules/next/dist/bin/next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "lucide-react": "^1.48.0",
@@ -15,6 +16,7 @@
     "react-dom": "19.2.8"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",

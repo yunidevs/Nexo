@@ -176,6 +176,7 @@ const tituloPorRuta: Record<string, string> = {
     "/cartera": "Cartera",
     "/marketplace/gestion": "Marketplace",
     "/reportes": "Reportes",
+    "/contabilidad": "Contabilidad",
     "/automatizacion-ia": "Automatización IA",
     "/whatsapp": "WhatsApp",
     "/empresa": "Empresa",
@@ -290,7 +291,7 @@ const WorkspaceNavigation = memo(function WorkspaceNavigation({
                                                                 ? "page"
                                                                 : undefined
                                                         }
-                                                        className={`flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] font-medium transition ${
+                                                        className={`flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] font-medium transition max-lg:py-2.5 ${
                                                             activo
                                                                 ? "bg-indigo-500/15 text-indigo-200 ring-1 ring-inset ring-indigo-400/15"
                                                                 : "text-slate-400 hover:bg-white/[0.045] hover:text-slate-100"
@@ -389,6 +390,20 @@ export function WorkspaceShell({
         }
     }
 
+    // Las páginas del workspace son client components y no pueden exportar
+    // metadata; el título de la pestaña se actualiza aquí con la ruta
+    // activa (coincidencia por prefijo más largo para subrutas).
+    useEffect(() => {
+        const coincidencia = Object.keys(tituloPorRuta)
+            .filter(
+                (ruta) =>
+                    pathname === ruta || pathname.startsWith(`${ruta}/`),
+            )
+            .sort((a, b) => b.length - a.length)[0];
+        const titulo = coincidencia ? tituloPorRuta[coincidencia] : null;
+        document.title = titulo ? `${titulo} | Nexo ERP` : "Nexo ERP";
+    }, [pathname]);
+
     useEffect(() => {
         if (perfil) return;
 
@@ -418,7 +433,10 @@ export function WorkspaceShell({
                         error instanceof ApiRequestError &&
                         error.status === 401
                     ) {
-                        router.replace("/auth/login");
+                        const actual = `${pathname}${window.location.search}`;
+                        router.replace(
+                            `/auth/login?volver=${encodeURIComponent(actual)}`,
+                        );
                         return;
                     }
 
@@ -437,13 +455,64 @@ export function WorkspaceShell({
         return () => {
             cancelada = true;
         };
-    }, [perfil, intentoPerfil, router]);
+    }, [perfil, intentoPerfil, pathname, router]);
+
+    // La sesión JWT dura 8 h; se renueva de forma deslizante cada 20 min
+    // y al volver el foco a la pestaña para que un usuario activo no
+    // pierda el trabajo por expiración. Si la renovación responde 401 la
+    // sesión ya no es válida y se redirige al login conservando la ruta.
+    useEffect(() => {
+        if (estadoPerfil !== "autenticado") return;
+
+        let cancelada = false;
+
+        function destinoLogin() {
+            const actual = `${pathname}${window.location.search}`;
+            return `/auth/login?volver=${encodeURIComponent(actual)}`;
+        }
+
+        async function renovarSesion() {
+            try {
+                await apiRequest("/autenticacion/renovar-sesion", "POST");
+            } catch (error) {
+                if (
+                    !cancelada &&
+                    error instanceof ApiRequestError &&
+                    error.status === 401
+                ) {
+                    router.replace(destinoLogin());
+                }
+            }
+        }
+
+        function alRecuperarFoco() {
+            if (document.visibilityState === "visible") {
+                void renovarSesion();
+            }
+        }
+
+        void renovarSesion();
+        const intervalo = window.setInterval(
+            () => void renovarSesion(),
+            20 * 60 * 1000,
+        );
+        document.addEventListener("visibilitychange", alRecuperarFoco);
+
+        return () => {
+            cancelada = true;
+            window.clearInterval(intervalo);
+            document.removeEventListener("visibilitychange", alRecuperarFoco);
+        };
+    }, [estadoPerfil, pathname, router]);
 
     useEffect(() => {
         function manejarSesionNoAutenticada() {
             setPerfilInterno(null);
             setEstadoPerfil("cargando");
-            router.replace("/auth/login");
+            const actual = `${pathname}${window.location.search}`;
+            router.replace(
+                `/auth/login?volver=${encodeURIComponent(actual)}`,
+            );
         }
 
         window.addEventListener(apiUnauthorizedEvent, manejarSesionNoAutenticada);
@@ -454,7 +523,7 @@ export function WorkspaceShell({
                 manejarSesionNoAutenticada,
             );
         };
-    }, [router]);
+    }, [pathname, router]);
 
     async function cerrarSesion() {
         setErrorCerrarSesion("");
@@ -513,6 +582,12 @@ export function WorkspaceShell({
     return (
         <PerfilWorkspaceContext.Provider value={perfilActual}>
         <div className="erp-root flex min-h-screen bg-background text-slate-100">
+            <a
+                href="#contenido-principal"
+                className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-indigo-500 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-on-accent"
+            >
+                Saltar al contenido
+            </a>
             {menuMovilAbierto && (
                 <button
                     type="button"
@@ -570,7 +645,7 @@ export function WorkspaceShell({
                     <button
                         type="button"
                         ref={botonCerrarMenuMovil}
-                        className="grid size-8 place-items-center rounded-lg text-slate-400 hover:bg-white/[0.06] hover:text-foreground lg:hidden"
+                        className="grid size-10 place-items-center rounded-lg text-slate-400 hover:bg-white/[0.06] hover:text-foreground lg:hidden"
                         aria-label="Cerrar menú"
                         onClick={() => setMenuMovilAbierto(false)}
                     >
@@ -635,7 +710,7 @@ export function WorkspaceShell({
                     <div className="flex min-w-0 items-center gap-3">
                         <button
                             type="button"
-                            className="grid size-9 shrink-0 place-items-center rounded-lg border border-white/10 text-slate-300 transition hover:bg-white/[0.05] lg:hidden"
+                            className="grid size-10 shrink-0 place-items-center rounded-lg border border-white/10 text-slate-300 transition hover:bg-white/[0.05] lg:hidden"
                             aria-label="Abrir menú de navegación"
                             aria-expanded={menuMovilAbierto}
                             aria-controls="workspace-navigation"
@@ -660,7 +735,7 @@ export function WorkspaceShell({
                         <div className="relative">
                             <button
                                 type="button"
-                                className="grid size-9 place-items-center rounded-lg text-slate-400 transition hover:bg-white/[0.06] hover:text-foreground"
+                                className="grid size-10 place-items-center rounded-lg text-slate-400 transition hover:bg-white/[0.06] hover:text-foreground lg:size-9"
                                 aria-label="Notificaciones"
                                 aria-expanded={notificacionesAbiertas}
                                 onClick={() =>
@@ -689,7 +764,7 @@ export function WorkspaceShell({
 
                         <Link
                             href="/empresa"
-                            className="grid size-9 place-items-center rounded-lg text-slate-400 transition hover:bg-white/[0.06] hover:text-foreground"
+                            className="grid size-10 place-items-center rounded-lg text-slate-400 transition hover:bg-white/[0.06] hover:text-foreground lg:size-9"
                             aria-label="Configuración de la empresa"
                             title="Configuración de la empresa"
                         >
@@ -699,7 +774,7 @@ export function WorkspaceShell({
                         <div className="relative ml-1">
                             <button
                                 type="button"
-                                className="flex items-center gap-2 rounded-lg py-1 pl-1 pr-1.5 transition hover:bg-white/[0.06]"
+                                className="flex items-center gap-2 rounded-lg py-1.5 pl-1 pr-1.5 transition hover:bg-white/[0.06]"
                                 aria-label="Menú de usuario"
                                 aria-expanded={usuarioMenuAbierto}
                                 onClick={() =>
@@ -752,7 +827,11 @@ export function WorkspaceShell({
                     </div>
                 </header>
 
-                <main className="w-full flex-1 px-5 py-5 sm:px-7 lg:px-8 lg:py-6">
+                <main
+                    id="contenido-principal"
+                    tabIndex={-1}
+                    className="w-full flex-1 px-5 py-5 sm:px-7 lg:px-8 lg:py-6"
+                >
                     {(errorPerfil || errorCerrarSesion) && (
                         <div
                             role="alert"

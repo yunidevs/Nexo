@@ -13,6 +13,10 @@ import {
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { apiRequest } from "@/app/lib/api";
 import { EncabezadoPagina } from "@/app/components/encabezado-pagina";
+import {
+    FilaDato,
+    TarjetaListado,
+} from "@/app/components/tarjeta-listado";
 
 type TipoMovimiento = "ENTRADA" | "SALIDA" | "AJUSTE" | "DEVOLUCION";
 type Pestaña = "productos" | "movimientos" | "alertas";
@@ -200,7 +204,7 @@ export default function InventarioPage() {
     }
 
     return (
-            <main className="mx-auto w-full max-w-7xl px-5 py-6 sm:px-8">
+            <div className="mx-auto w-full max-w-7xl px-5 py-6 sm:px-8">
                 <EncabezadoPagina
                     kicker="Gestión"
                     titulo="Inventario"
@@ -213,7 +217,7 @@ export default function InventarioPage() {
                                 setMostrarFormulario(true);
                             }}
                             disabled={productos.length === 0}
-                            className="inline-flex h-9 items-center gap-2 rounded-lg bg-indigo-500 px-3.5 text-[13px] font-semibold text-on-accent transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-50"
+                            className="inline-flex h-10 items-center gap-2 rounded-lg bg-indigo-500 lg:h-9 px-3.5 text-[13px] font-semibold text-on-accent transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                             <Plus className="size-4" />
                             Registrar movimiento
@@ -283,15 +287,13 @@ export default function InventarioPage() {
                             <LoaderCircle className="size-4 animate-spin" /> Cargando inventario...
                         </div>
                     ) : pestaña === "movimientos" ? (
+                        <>
                         <div
-                            className="overflow-x-auto"
+                            className="hidden overflow-x-auto sm:block"
                             role="region"
                             aria-label="Movimientos de inventario; desplazamiento horizontal"
                             tabIndex={0}
                         >
-                            <p className="px-5 py-2 text-xs text-slate-400 sm:hidden">
-                                Desliza horizontalmente para ver todas las columnas.
-                            </p>
                             <table className="w-full min-w-[720px] text-left text-sm">
                                 <thead className="text-xs uppercase tracking-wide text-slate-500">
                                     <tr>
@@ -330,16 +332,55 @@ export default function InventarioPage() {
                                 </tbody>
                             </table>
                         </div>
+                        {movimientos.length === 0 ? (
+                            <p className="rounded-xl border border-white/[0.08] bg-white/[0.02] px-4 py-10 text-center text-sm text-slate-400 sm:hidden">
+                                Sin movimientos registrados.
+                            </p>
+                        ) : (
+                            <ul className="space-y-3 sm:hidden">
+                                {movimientos.map((movimiento) => (
+                                    <TarjetaListado
+                                        key={movimiento.id}
+                                        titulo={movimiento.producto.nombre}
+                                        subtitulo={movimiento.producto.sku}
+                                        insignia={
+                                            <span className="rounded-full bg-white/[0.06] px-2.5 py-1 text-[11px] font-medium text-slate-300">
+                                                {tipoEtiqueta[movimiento.tipo]}
+                                            </span>
+                                        }
+                                    >
+                                        <FilaDato etiqueta="Fecha">
+                                            {fecha(movimiento.creadaEn)}
+                                        </FilaDato>
+                                        <FilaDato etiqueta="Variación" numerico>
+                                            <span className={movimiento.cantidad < 0 ? "text-rose-300" : "text-emerald-300"}>
+                                                {movimiento.cantidad > 0 ? "+" : ""}{movimiento.cantidad}
+                                            </span>
+                                        </FilaDato>
+                                        <FilaDato etiqueta="Stock" numerico>
+                                            {movimiento.stockAnterior} → {movimiento.stockNuevo}
+                                        </FilaDato>
+                                        <FilaDato etiqueta="Motivo">
+                                            {movimiento.motivo}
+                                            <span className="mt-0.5 block text-xs text-slate-500">
+                                                {movimiento.usuario
+                                                    ? `${movimiento.usuario.nombre} ${movimiento.usuario.apellido}`
+                                                    : "Usuario eliminado"}
+                                            </span>
+                                        </FilaDato>
+                                    </TarjetaListado>
+                                ))}
+                            </ul>
+                        )}
+                        </>
                     ) : (
+                        <>
                         <div
-                            className="overflow-x-auto"
+                            className="hidden overflow-x-auto sm:block"
                             role="region"
                             aria-label="Productos de inventario; desplazamiento horizontal"
                             tabIndex={0}
                         >
-                            <p className="px-5 py-2 text-xs text-slate-400 sm:hidden">
-                                Desliza horizontalmente para ver todas las columnas.
-                            </p>
                             <table className="w-full min-w-[640px] text-left text-sm">
                                 <thead className="text-xs uppercase tracking-wide text-slate-500">
                                     <tr>
@@ -379,6 +420,43 @@ export default function InventarioPage() {
                                 </tbody>
                             </table>
                         </div>
+                        {productosVisibles.length === 0 ? (
+                            <p className="rounded-xl border border-white/[0.08] bg-white/[0.02] px-4 py-10 text-center text-sm text-slate-400 sm:hidden">
+                                {pestaña === "alertas" ? "No hay productos con stock bajo." : "No hay productos para mostrar."}
+                            </p>
+                        ) : (
+                            <ul className="space-y-3 sm:hidden">
+                                {productosVisibles.map((producto) => {
+                                    const bajo = producto.stock <= producto.stockMinimo;
+                                    return (
+                                        <TarjetaListado
+                                            key={producto.id}
+                                            titulo={producto.nombre}
+                                            subtitulo={producto.sku}
+                                            insignia={
+                                                <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${bajo ? "bg-amber-400/10 text-amber-200" : "bg-emerald-400/10 text-emerald-200"}`}>
+                                                    {bajo && <AlertTriangle className="size-3" />}
+                                                    {bajo ? "Stock bajo" : "Disponible"}
+                                                </span>
+                                            }
+                                        >
+                                            <FilaDato etiqueta="Categoría">
+                                                {producto.categoria ?? "Sin categoría"}
+                                            </FilaDato>
+                                            <FilaDato etiqueta="Existencias" numerico>
+                                                <span className={bajo ? "font-semibold text-amber-300" : "font-semibold text-foreground"}>
+                                                    {producto.stock}
+                                                </span>
+                                            </FilaDato>
+                                            <FilaDato etiqueta="Mínimo" numerico>
+                                                {producto.stockMinimo}
+                                            </FilaDato>
+                                        </TarjetaListado>
+                                    );
+                                })}
+                            </ul>
+                        )}
+                        </>
                     )}
                 </section>
 
@@ -388,7 +466,7 @@ export default function InventarioPage() {
                             role="dialog"
                             aria-modal="true"
                             aria-labelledby="titulo-movimiento"
-                            className="w-full max-w-lg rounded-2xl border border-white/10 bg-surface-raised p-6 shadow-2xl"
+                            className="my-auto max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-2xl border border-white/10 bg-surface-raised p-6 shadow-2xl"
                         >
                             <div className="flex items-start justify-between">
                                 <div>
@@ -431,7 +509,7 @@ export default function InventarioPage() {
                         </section>
                     </div>
                 )}
-            </main>
+            </div>
     );
 }
 

@@ -20,6 +20,10 @@ import {
 import { type FormEvent, useEffect, useState } from "react";
 import { apiRequest } from "@/app/lib/api";
 import { EncabezadoPagina } from "@/app/components/encabezado-pagina";
+import {
+    FilaDato,
+    TarjetaListado,
+} from "@/app/components/tarjeta-listado";
 
 interface Proveedor {
     id: string;
@@ -559,7 +563,7 @@ export default function PaginaProveedores() {
                         <button
                             type="button"
                             onClick={abrirNuevo}
-                            className="inline-flex h-9 items-center gap-2 rounded-lg bg-indigo-500 px-3.5 text-[13px] font-semibold text-on-accent transition hover:bg-indigo-400"
+                            className="inline-flex h-10 items-center gap-2 rounded-lg bg-indigo-500 lg:h-9 px-3.5 text-[13px] font-semibold text-on-accent transition hover:bg-indigo-400"
                         >
                             <Plus className="size-4" />
                             Nuevo proveedor
@@ -622,11 +626,8 @@ export default function PaginaProveedores() {
                     )}
 
                     <div className="mt-5 overflow-hidden rounded-xl border border-white/[0.08] bg-white/[0.02]">
-                        <p className="px-5 py-2 text-xs text-slate-400 sm:hidden">
-                            Desliza horizontalmente para ver todas las columnas.
-                        </p>
                         <div
-                            className="overflow-x-auto"
+                            className="hidden overflow-x-auto sm:block"
                             role="region"
                             aria-label="Tabla de proveedores; desplazamiento horizontal"
                             tabIndex={0}
@@ -791,6 +792,132 @@ export default function PaginaProveedores() {
                                 </tbody>
                             </table>
                         </div>
+
+                        {cargando ? (
+                            <p className="px-5 py-10 text-center text-sm text-slate-400 sm:hidden">
+                                Cargando proveedores…
+                            </p>
+                        ) : proveedores.length === 0 ? (
+                            <div className="px-5 py-10 text-center sm:hidden">
+                                <Truck className="mx-auto size-6 text-slate-600" />
+                                <p className="mt-3 text-sm text-slate-400">
+                                    {termino
+                                        ? "No hay proveedores que coincidan con la búsqueda."
+                                        : "Todavía no tienes proveedores."}
+                                </p>
+                                {!termino && (
+                                    <button
+                                        type="button"
+                                        onClick={abrirNuevo}
+                                        className="mt-3 text-sm text-indigo-300 hover:text-indigo-200"
+                                    >
+                                        Registrar el primero
+                                    </button>
+                                )}
+                            </div>
+                        ) : (
+                            <ul className="space-y-3 p-4 sm:hidden">
+                                {proveedores.map((proveedor) => (
+                                    <TarjetaListado
+                                        key={proveedor.id}
+                                        titulo={
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    void consultarProveedor(
+                                                        proveedor,
+                                                    )
+                                                }
+                                                className="text-left font-medium text-slate-200 hover:text-indigo-200"
+                                            >
+                                                {proveedor.nombre}
+                                            </button>
+                                        }
+                                        subtitulo={
+                                            proveedor.correo || undefined
+                                        }
+                                        insignia={
+                                            <span
+                                                className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-medium ${
+                                                    proveedor.activo
+                                                        ? "bg-emerald-400/10 text-emerald-300"
+                                                        : "bg-slate-400/10 text-slate-400"
+                                                }`}
+                                            >
+                                                {proveedor.activo
+                                                    ? "Activo"
+                                                    : "Inactivo"}
+                                            </span>
+                                        }
+                                        acciones={
+                                            <>
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        void consultarProveedor(
+                                                            proveedor,
+                                                        )
+                                                    }
+                                                    aria-label={`Consultar ${proveedor.nombre} e historial`}
+                                                    title="Consultar e historial"
+                                                    className="grid size-10 place-items-center rounded-lg text-slate-400 hover:bg-white/[0.07] hover:text-foreground"
+                                                >
+                                                    <Eye className="size-4" />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        abrirEdicion(
+                                                            proveedor,
+                                                        )
+                                                    }
+                                                    aria-label={`Editar ${proveedor.nombre}`}
+                                                    title="Editar"
+                                                    className="grid size-10 place-items-center rounded-lg text-slate-400 hover:bg-white/[0.07] hover:text-foreground"
+                                                >
+                                                    <Pencil className="size-4" />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        void cambiarEstado(
+                                                            proveedor,
+                                                        )
+                                                    }
+                                                    aria-label={
+                                                        proveedor.activo
+                                                            ? `Desactivar ${proveedor.nombre}`
+                                                            : `Reactivar ${proveedor.nombre}`
+                                                    }
+                                                    title={
+                                                        proveedor.activo
+                                                            ? "Desactivar"
+                                                            : "Reactivar"
+                                                    }
+                                                    className="grid size-10 place-items-center rounded-lg text-slate-400 hover:bg-white/[0.07] hover:text-rose-300"
+                                                >
+                                                    {proveedor.activo ? (
+                                                        <UserRoundX className="size-4" />
+                                                    ) : (
+                                                        <Check className="size-4" />
+                                                    )}
+                                                </button>
+                                            </>
+                                        }
+                                    >
+                                        <FilaDato
+                                            etiqueta="Documento"
+                                            numerico
+                                        >
+                                            {proveedor.documento || "—"}
+                                        </FilaDato>
+                                        <FilaDato etiqueta="Teléfono">
+                                            {proveedor.telefono || "—"}
+                                        </FilaDato>
+                                    </TarjetaListado>
+                                ))}
+                            </ul>
+                        )}
                         <footer className="flex items-center justify-between border-t border-white/[0.07] px-5 py-3 text-xs text-slate-500">
                             <span>
                                 Página {paginacion.pagina} de{" "}

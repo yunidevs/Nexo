@@ -32,12 +32,24 @@ Toda respuesta usa el mismo envelope:
 { "exito": false, "error": { "codigo": "...", "mensaje": "..." } }
 ```
 
-- Autenticación ERP: cookie HttpOnly `nexo_token` con JWT (`Usuario`, roles
-  ADMIN/VENDEDOR/ALMACENERO).
+- Autenticación ERP: cookie HttpOnly `nexo_sesion` con JWT de 8 h
+  (`Usuario`, roles ADMINISTRADOR/VENDEDOR/ALMACENERO). La sesión se
+  renueva de forma deslizante: el workspace llama a
+  `POST /api/autenticacion/renovar-sesion` cada 20 min y al recuperar el
+  foco; si la sesión ya no es válida el frontend redirige al login con
+  `?volver=<ruta>` para regresar tras re-autenticarse.
 - Autenticación de comprador del marketplace: cookie `nexo_cliente` con JWT
-  propio (`tipo: "cliente"`), cuenta global `CuentaCliente`.
+  propio (`tipo: "cliente"`, misma duración), cuenta global `CuentaCliente`,
+  con renovación equivalente en `POST /api/cuenta-clientes/renovar-sesion`.
+- Cerrar sesión limpia ambas cookies en ambos flujos.
 - Multi-tenancy: todo dato de negocio lleva `empresaId`; los servicios lo
   filtran siempre. Nunca confiar en ids sin empresa.
+- Seguridad de mutaciones: `middleware/csrf.middleware.ts` exige, en
+  métodos no seguros que portan cookie de sesión, un `Origin` permitido
+  (CORS_ORIGIN/FRONTEND_URL) o `Sec-Fetch-Site: same-origin|same-site`.
+  En producción las cookies usan `SameSite=None; Secure` porque frontend
+  y API viven en dominios distintos; las respuestas `/api` se sirven con
+  `Cache-Control: no-store`.
 
 ### Estado actual y dirección
 
@@ -83,19 +95,30 @@ Toda respuesta usa el mismo envelope:
 
 Next.js 16 App Router, React 19, Tailwind v4, componentes mayormente
 `"use client"` con estado local. Páginas públicas del marketplace
-(`app/marketplace/*`), zona de comprador (`app/cuenta/*`), panel ERP
-(`app/(workspace)/*` aprox.) y landing (`app/page.tsx`).
+(`app/marketplace/(catalogo)/*`), zona de comprador (`app/cuenta/*`),
+páginas transaccionales (`app/marketplace/gestion|resultado|seguimiento`),
+panel ERP (páginas de primer nivel: `dashboard`, `clientes`, `ventas`,
+etc.) y landing (`app/page.tsx`).
 
-SEO del marketplace: todas las páginas públicas del catálogo
+`app/proxy.ts` (convención `proxy` de Next 16, antes `middleware`) añade
+`X-Robots-Tag: noindex, nofollow` a todas las rutas privadas y
+transaccionales; `robots.ts` además las excluye del rastreo. Las páginas
+del ERP son client components: su título de pestaña lo fija
+`WorkspaceShell` según la ruta activa.
+
+SEO del marketplace: las páginas públicas del catálogo
 (`marketplace`, `productos`, `categorias`, `empresas`, `producto/[id]`,
 `tienda/[slug]`) son Server Components que fetchean la API en el servidor.
 Las interactivas (`producto`, `tienda`, `productos`) separan la vista
 cliente en archivos `vista-*.tsx`/`catalogo-cliente.tsx` que reciben datos
 por props. Todas exportan `generateMetadata` (título, descripción,
-canonical, OG) y las fichas incluyen JSON-LD (`Product`/`Store`).
-`app/sitemap.ts` y `app/robots.ts` generan `sitemap.xml`/`robots.txt`
+canonical, OG) y las fichas incluyen JSON-LD (`Product`+`Offer`+
+`BreadcrumbList`, `Store`); la portada añade `Organization`+`WebSite`.
+`app/opengraph-image.tsx` genera la imagen OG de marca.
+`sitemap.ts` y `robots.ts` generan `sitemap.xml`/`robots.txt`
 dinámicos desde la API pública; la base del sitio se configura con
-`NEXT_PUBLIC_SITE_URL`.
+`NEXT_PUBLIC_SITE_URL` (obligatoria en producción para canonicals,
+sitemap y JSON-LD absolutos).
 
 ## Infraestructura (sin contenedores)
 

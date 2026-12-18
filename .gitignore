@@ -5,3 +5,8 @@ node_modules
 apps/backend/dist
 apps/backend/.npm-cache-temp
 apps/backend/.npm-tmp
+
+# Playwright
+test-results/
+playwright-report/
+playwright/.cache/

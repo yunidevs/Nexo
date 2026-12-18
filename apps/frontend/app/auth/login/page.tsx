@@ -41,6 +41,17 @@ export default function FormularioLogin() {
 
     const [exito, setExito] = useState(false);
 
+    // El workspace redirige aquí con ?volver=<ruta> cuando la sesión
+    // expira; se valida que sea una ruta interna para evitar open redirects.
+    function destinoPosterior(): string {
+        const destino = new URLSearchParams(window.location.search).get(
+            "volver",
+        );
+        return destino && destino.startsWith("/") && !destino.startsWith("//")
+            ? destino
+            : "/dashboard";
+    }
+
     function validateForm(): boolean {
         const nuevosErrores: ErroresLogin = {};
 
@@ -75,7 +86,7 @@ export default function FormularioLogin() {
                 contrasena: datos.contraseña,
             });
             setExito(true);
-            router.push("/dashboard");
+            router.push(destinoPosterior());
         } catch (error) {
             setErrores({
                 general:
@@ -142,7 +153,10 @@ export default function FormularioLogin() {
                     {/* ERROR GENERAL */}
 
                     {errores.general && (
-                        <div className="mb-5 flex items-start gap-3 rounded-xl border border-red-500/20 bg-red-500/[0.07] p-3.5">
+                        <div
+                            role="alert"
+                            className="mb-5 flex items-start gap-3 rounded-xl border border-red-500/20 bg-red-500/[0.07] p-3.5"
+                        >
                             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
 
                             <p className="text-xs leading-5 text-red-300">
@@ -171,6 +185,7 @@ export default function FormularioLogin() {
                         valor={datos.usuario}
                         placeholder="tu@empresa.com"
                         error={errores.usuario}
+                        errorId="error-usuario"
                         icono={<Mail className="h-4 w-4" />}
                         onChange={(valor) => updateField("usuario", valor)}
                     />
@@ -195,6 +210,12 @@ export default function FormularioLogin() {
                                 type={mostrarContraseña ? "text" : "password"}
                                 value={datos.contraseña}
                                 placeholder="••••••••"
+                                aria-invalid={errores.contraseña ? true : undefined}
+                                aria-describedby={
+                                    errores.contraseña
+                                        ? "error-contrasena"
+                                        : undefined
+                                }
                                 onChange={(evento) =>
                                     updateField(
                                         "contraseña",
@@ -229,7 +250,11 @@ export default function FormularioLogin() {
                         </div>
 
                         {errores.contraseña && (
-                            <p className="mt-1.5 text-[11px] text-red-400">
+                            <p
+                                id="error-contrasena"
+                                role="alert"
+                                className="mt-1.5 text-[11px] text-red-400"
+                            >
                                 {errores.contraseña}
                             </p>
                         )}
@@ -295,6 +320,7 @@ interface CampoEntradaProps {
     valor: string;
     placeholder: string;
     error?: string;
+    errorId?: string;
     icono: React.ReactNode;
     onChange: (valor: string) => void;
 }
@@ -305,6 +331,7 @@ function CampoEntrada({
     valor,
     placeholder,
     error,
+    errorId,
     icono,
     onChange,
 }: CampoEntradaProps) {
@@ -329,6 +356,8 @@ function CampoEntrada({
                     type={tipo}
                     value={valor}
                     placeholder={placeholder}
+                    aria-invalid={error ? true : undefined}
+                    aria-describedby={error && errorId ? errorId : undefined}
                     onChange={(evento) => onChange(evento.target.value)}
                     className={`h-11 w-full rounded-xl border bg-white/2.5 pl-10 pr-3 text-sm text-foreground outline-none transition-all placeholder:text-zinc-700 ${
                         error
@@ -339,7 +368,13 @@ function CampoEntrada({
             </div>
 
             {error && (
-                <p className="mt-1.5 text-[11px] text-red-400">{error}</p>
+                <p
+                    id={errorId}
+                    role="alert"
+                    className="mt-1.5 text-[11px] text-red-400"
+                >
+                    {error}
+                </p>
             )}
         </div>
     );

@@ -64,6 +64,17 @@ completa el formulario.
 - Dashboard analítico: actividad diaria, semanal y mensual con comparación
   contra el período anterior, series por hora o por día y snapshot de pedidos
   del marketplace. Las métricas se agregan en el backend.
+- Reportes operativos por ventas, compras, inventario, productos, clientes,
+  proveedores y vendedores, con exportación.
+- Contabilidad básica: plan de cuentas, asientos automáticos desde
+  ventas/compras/pagos y balance de sumas y saldos.
+- Facturación: numeración correlativa por empresa, impuestos por línea
+  (tasa general o por producto) y timbrado fiscal vía adaptador configurable
+  (`CFE_PROVEEDOR_URL`).
+- Cartera CxC/CxP con aging por antigüedad del documento.
+- Automatización IA (asistente por WhatsApp/Meta, proveedores Gemini /
+  OpenRouter / Ollama) y bandeja de operador Twilio legado.
+- Notificaciones de pedidos por n8n + Baileys (ver `apps/backend/AGENTS.md`).
 - Pagos de marketplace centralizados con PayPal Orders API (servidor a
   servidor) y checkout alojado por PayPal; las liquidaciones a vendedores son
   manuales. La comisión de plataforma predeterminada es 2 % del total pagado,
@@ -71,8 +82,25 @@ completa el formulario.
   tienda define su tarifa fija de envío.
 - Validación de datos y control de acceso por rol en la API.
 
-Reportes y auditoría están pendientes; no están expuestos como
-flujos funcionales en este MVP.
+Auditoría completa sigue pendiente; no está expuesta como
+flujo funcional en este MVP.
+
+### Sesión y seguridad
+
+- La sesión del ERP (`nexo_sesion`) y la del comprador (`nexo_cliente`) son
+  JWT en cookie `HttpOnly` de 8 h, renovadas de forma deslizante cada 20 min
+  y al volver el foco a la pestaña (`POST /api/autenticacion/renovar-sesion`
+  y `POST /api/cuenta-clientes/renovar-sesion`). Si la sesión expira, el
+  frontend redirige al login con `?volver=<ruta>` y regresa tras
+  re-autenticarse.
+- En producción (frontend y API en dominios distintos) las cookies usan
+  `SameSite=None; Secure`. Por eso las mutaciones con cookie exigen un
+  `Origin` permitido o `Sec-Fetch-Site: same-origin|same-site`
+  (protección CSRF en `apps/backend/src/middleware/csrf.middleware.ts`).
+- Configura `CORS_ORIGIN` y `FRONTEND_URL` con las URLs públicas exactas y
+  `NEXT_PUBLIC_SITE_URL` en el frontend con la URL canónica del sitio
+  (canonicals, sitemap, JSON-LD y la imagen Open Graph).
+- Las respuestas de la API se sirven con `Cache-Control: no-store`.
 
 ### Configurar PayPal para el marketplace
 
@@ -144,6 +172,14 @@ Los vendedores autenticados consultan el historial completo en
 npm test
 npm run lint
 npm run build
+```
+
+Tests E2E del frontend (Playwright, requieren el stack levantado):
+
+```bash
+npm run dev:api   # terminal 1
+npm run dev:web   # terminal 2
+npm --workspace web run test:e2e
 ```
 
 La sesión se entrega en una cookie `HttpOnly`; las contraseñas se almacenan

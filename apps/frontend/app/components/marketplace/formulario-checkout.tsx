@@ -346,7 +346,7 @@ export function FormularioCheckout({
                         className="h-10 rounded-[9px] border border-mp-border bg-mp-elevated px-3 text-[13.5px] text-mp-text transition-colors focus:border-mp-primary/50 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mp-primary"
                     />
                 </label>
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 gap-2.5 min-[420px]:grid-cols-2">
                     <label className="grid gap-1 text-xs text-mp-text-soft">
                         Departamento
                         <input
@@ -393,7 +393,7 @@ export function FormularioCheckout({
                         className="h-10 rounded-[9px] border border-mp-border bg-mp-elevated px-3 text-[13.5px] text-mp-text transition-colors focus:border-mp-primary/50 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mp-primary"
                     />
                 </label>
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 gap-2.5 min-[420px]:grid-cols-2">
                     <label className="grid gap-1 text-xs text-mp-text-soft">
                         Código postal (opcional)
                         <input

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { EncabezadoMarketplace } from "@/app/components/marketplace/encabezado";
 import { PieMarketplace } from "@/app/components/marketplace/pie-marketplace";
 import { ProveedorCarrito } from "@/app/components/marketplace/carrito";
+import { RenovadorSesionCliente } from "@/app/cuenta/renovador-sesion";
 
 export const metadata: Metadata = {
     title: "Mi cuenta",
@@ -15,9 +16,22 @@ export default function CuentaLayout({
 }) {
     return (
         <div className="mp-root flex min-h-screen flex-col bg-mp-bg text-mp-text">
+            <a
+                href="#contenido-cuenta"
+                className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-mp-primary focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-mp-on-accent"
+            >
+                Saltar al contenido
+            </a>
             <ProveedorCarrito>
+                <RenovadorSesionCliente />
                 <EncabezadoMarketplace />
-                <div className="flex flex-1 flex-col">{children}</div>
+                <div
+                    id="contenido-cuenta"
+                    tabIndex={-1}
+                    className="flex flex-1 flex-col"
+                >
+                    {children}
+                </div>
                 <PieMarketplace />
             </ProveedorCarrito>
         </div>

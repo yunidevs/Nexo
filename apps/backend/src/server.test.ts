@@ -502,6 +502,11 @@ const app = createApp({
         if (!sesionActiva) return null;
         return rolesPorSesion.get(id) ?? Rol.ADMINISTRADOR;
     },
+    async renovarSesion(id, empresaId) {
+        if (!sesionActiva) return null;
+        const rol = rolesPorSesion.get(id) ?? Rol.ADMINISTRADOR;
+        return { ...usuarioPrueba, empresaId, rol };
+    },
     async obtenerPerfil(id, empresaId) {
         perfilesConsultados.push({ id, empresaId });
         return { ...usuarioPrueba, empresa: "Empresa de prueba" };
@@ -1626,6 +1631,99 @@ describe("API base", () => {
             id: usuarioPrueba.id,
             empresaId: usuarioPrueba.empresaId,
         });
+    });
+
+    it("renueva la sesión autenticada y vuelve a emitir la cookie", async () => {
+        const token = await createTestToken();
+        const respuesta = await fetch(
+            `${urlBase}/api/autenticacion/renovar-sesion`,
+            {
+                method: "POST",
+                headers: { cookie: `nexo_sesion=${token}` },
+            },
+        );
+
+        assert.equal(respuesta.status, 200);
+        const cookie = respuesta.headers.get("set-cookie") ?? "";
+        assert.match(cookie, /nexo_sesion=/);
+        const cuerpo = await respuesta.json();
+        assert.equal(cuerpo.exito, true);
+        assert.equal(cuerpo.datos.usuario.id, usuarioPrueba.id);
+    });
+
+    it("exige sesión para renovar la sesión", async () => {
+        const respuesta = await fetch(
+            `${urlBase}/api/autenticacion/renovar-sesion`,
+            { method: "POST" },
+        );
+
+        assert.equal(respuesta.status, 401);
+    });
+
+    it("rechaza mutaciones con cookie de sesión desde un origen no permitido", async () => {
+        const token = await createTestToken();
+        const respuesta = await fetch(
+            `${urlBase}/api/autenticacion/cerrar-sesion`,
+            {
+                method: "POST",
+                headers: {
+                    cookie: `nexo_sesion=${token}`,
+                    origin: "https://origen-no-permitido.example.com",
+                },
+            },
+        );
+
+        assert.equal(respuesta.status, 403);
+        assert.equal(
+            (await respuesta.json()).error.codigo,
+            "ORIGEN_NO_PERMITIDO",
+        );
+    });
+
+    it("rechaza mutaciones cross-site aunque no haya cabecera Origin", async () => {
+        const token = await createTestToken();
+        const respuesta = await fetch(
+            `${urlBase}/api/autenticacion/cerrar-sesion`,
+            {
+                method: "POST",
+                headers: {
+                    cookie: `nexo_sesion=${token}`,
+                    "sec-fetch-site": "cross-site",
+                },
+            },
+        );
+
+        assert.equal(respuesta.status, 403);
+    });
+
+    it("acepta mutaciones same-origin declaradas por el navegador", async () => {
+        const token = await createTestToken();
+        const respuesta = await fetch(
+            `${urlBase}/api/autenticacion/cerrar-sesion`,
+            {
+                method: "POST",
+                headers: {
+                    cookie: `nexo_sesion=${token}`,
+                    "sec-fetch-site": "same-origin",
+                },
+            },
+        );
+
+        assert.equal(respuesta.status, 200);
+    });
+
+    it("no aplica la protección CSRF a solicitudes sin cookie de sesión", async () => {
+        const respuesta = await fetch(`${urlBase}/api/clientes`, {
+            method: "POST",
+            headers: {
+                "content-type": "application/json",
+                origin: "https://origen-no-permitido.example.com",
+            },
+            body: JSON.stringify({ nombre: "Sin sesión" }),
+        });
+
+        // Llega al middleware de autenticación: el rechazo es 401, no 403.
+        assert.equal(respuesta.status, 401);
     });
 
     it("revoca inmediatamente las sesiones de cuentas desactivadas", async () => {

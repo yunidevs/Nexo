@@ -508,7 +508,7 @@ export default function PaginaWhatsapp() {
 
             <div className="mt-4 flex min-h-0 flex-1 gap-4">
                 {/* Lista de conversaciones */}
-                <aside className="flex w-full max-w-sm flex-col overflow-hidden rounded-2xl border border-white/[0.08] bg-surface md:w-80">
+                <aside className={`flex w-full max-w-sm flex-col overflow-hidden rounded-2xl border border-white/[0.08] bg-surface md:w-80 ${seleccionada ? "max-md:hidden" : ""}`}>
                     <div className="border-b border-white/[0.06] p-3">
                         <div className="relative">
                             <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-500" />
@@ -588,7 +588,7 @@ export default function PaginaWhatsapp() {
                 </aside>
 
                 {/* Ventana de conversación */}
-                <section className="hidden min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-white/[0.08] bg-surface md:flex">
+                <section className={`${seleccionada ? "flex" : "hidden"} min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-white/[0.08] bg-surface md:flex`}>
                     {!conversacion ? (
                         <div className="flex flex-1 flex-col items-center justify-center gap-3 text-slate-500">
                             <MessageCircle className="size-10 opacity-40" />

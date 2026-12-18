@@ -154,8 +154,36 @@ export const createClienteCuentaController = (
     };
 
     const cerrarSesion: RequestHandler = (_req, res) => {
-        res.clearCookie("nexo_cliente", { path: "/api" });
+        // Se limpian ambas cookies de sesión (comprador y empresa).
+        res.clearCookie("nexo_cliente", {
+            httpOnly: true,
+            secure: esProduccion,
+            sameSite: cookieOptions.sameSite,
+            path: "/api",
+        });
+        res.clearCookie("nexo_sesion", {
+            httpOnly: true,
+            secure: esProduccion,
+            sameSite: cookieOptions.sameSite,
+            path: "/api",
+        });
         res.json({ exito: true, datos: {}, mensaje: "Sesión cerrada." });
+    };
+
+    const renovarSesion: RequestHandler = async (req, res, next) => {
+        try {
+            const cuenta = requireCuenta(req.cuentaCliente);
+            const perfil = await service.obtenerPerfil(cuenta.id);
+            const token = await service.createToken(perfil);
+            res.cookie("nexo_cliente", token, cookieOptions);
+            res.json({
+                exito: true,
+                datos: { cuenta: perfil },
+                mensaje: "La sesión se renovó correctamente.",
+            });
+        } catch (error) {
+            next(error);
+        }
     };
 
     const solicitarRecuperacion: RequestHandler = async (req, res, next) => {
@@ -277,6 +305,7 @@ export const createClienteCuentaController = (
         registrar,
         iniciarSesion,
         cerrarSesion,
+        renovarSesion,
         solicitarRecuperacion,
         restablecerContrasena,
         perfil,

@@ -237,7 +237,7 @@ export default function PaginaAutomatizacionIa() {
                                 <h2 className="text-sm font-semibold text-foreground">
                                     Consumo del proveedor de IA
                                 </h2>
-                                <dl className="mt-3 grid grid-cols-3 gap-3 text-center">
+                                <dl className="mt-3 grid grid-cols-1 gap-3 text-center min-[420px]:grid-cols-3">
                                     <div className="rounded-xl bg-white/[0.03] p-3">
                                         <dt className="text-[11px] uppercase tracking-wide text-slate-500">
                                             Solicitudes

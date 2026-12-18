@@ -58,6 +58,7 @@ export function createClienteCuentaRoutes(
     );
 
     router.get("/perfil", controller.perfil);
+    router.post("/renovar-sesion", controller.renovarSesion);
     router.patch("/perfil", controller.actualizarPerfil);
     router.post("/vincular-historial", controller.vincularHistorial);
     router.get("/pedidos", controller.listarPedidos);

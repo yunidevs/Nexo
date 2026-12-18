@@ -83,6 +83,10 @@ export interface AuthService {
     solicitarRecuperacion(correo: string): Promise<void>;
     restablecerContrasena(datos: DatosRestablecerContrasena): Promise<void>;
     validarSesion(id: string, empresaId: string): Promise<Rol | null>;
+    renovarSesion(
+        id: string,
+        empresaId: string,
+    ): Promise<UsuarioAutenticado | null>;
     obtenerPerfil(id: string, empresaId: string): Promise<PerfilUsuario>;
     createToken(usuario: UsuarioAutenticado): Promise<string>;
 }
@@ -339,6 +343,30 @@ export const obtenerPerfil = async (
     };
 };
 
+export const renovarSesion = async (
+    prisma: PrismaClient,
+    id: string,
+    empresaId: string,
+): Promise<UsuarioAutenticado | null> => {
+    const usuario = await prisma.usuario.findFirst({
+        where: {
+            id,
+            empresaId,
+            activo: true,
+        },
+        select: {
+            id: true,
+            empresaId: true,
+            nombre: true,
+            apellido: true,
+            correo: true,
+            rol: true,
+        },
+    });
+
+    return usuario ? toAuthenticatedUser(usuario) : null;
+};
+
 export const validarSesion = async (
     prisma: PrismaClient,
     id: string,
@@ -405,6 +433,7 @@ export const createAuthService = (
         }
         return rol;
     },
+    renovarSesion: (id, empresaId) => renovarSesion(prisma, id, empresaId),
     obtenerPerfil: (id, empresaId) => obtenerPerfil(prisma, id, empresaId),
     createToken: (usuario) => createToken(usuario, jwtSecret),
 });

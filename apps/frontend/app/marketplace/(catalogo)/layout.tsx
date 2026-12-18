@@ -18,9 +18,21 @@ export default function MarketplaceLayout({
 }: LayoutProps<"/marketplace">) {
     return (
         <div className="mp-root flex min-h-screen flex-col bg-mp-bg text-mp-text">
+            <a
+                href="#contenido-marketplace"
+                className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-mp-primary focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-mp-on-accent"
+            >
+                Saltar al contenido
+            </a>
             <ProveedorCarrito>
                 <EncabezadoMarketplace />
-                <div className="flex flex-1 flex-col">{children}</div>
+                <div
+                    id="contenido-marketplace"
+                    tabIndex={-1}
+                    className="flex flex-1 flex-col"
+                >
+                    {children}
+                </div>
                 <PieMarketplace />
             </ProveedorCarrito>
         </div>

@@ -15,6 +15,10 @@ import {
 import { type FormEvent, useEffect, useState } from "react";
 import { apiRequest } from "@/app/lib/api";
 import { EncabezadoPagina } from "@/app/components/encabezado-pagina";
+import {
+    FilaDato,
+    TarjetaListado,
+} from "@/app/components/tarjeta-listado";
 
 type RolUsuario = "ADMINISTRADOR" | "VENDEDOR" | "ALMACENERO";
 type FiltroEstado = "todos" | "true" | "false";
@@ -338,7 +342,7 @@ export default function PaginaUsuarios() {
                             <button
                                 type="button"
                                 onClick={abrirNuevo}
-                                className="inline-flex h-9 items-center gap-2 rounded-lg bg-indigo-500 px-3.5 text-[13px] font-semibold text-on-accent transition hover:bg-indigo-400"
+                                className="inline-flex h-10 items-center gap-2 rounded-lg bg-indigo-500 lg:h-9 px-3.5 text-[13px] font-semibold text-on-accent transition hover:bg-indigo-400"
                             >
                                 <Plus className="size-4" />
                                 Nuevo usuario
@@ -423,11 +427,8 @@ export default function PaginaUsuarios() {
                     )}
 
                     <div className="mt-6 overflow-hidden rounded-xl border border-white/[0.08] bg-white/[0.02]">
-                        <p className="px-5 py-2 text-xs text-slate-400 sm:hidden">
-                            Desliza horizontalmente para ver todas las columnas.
-                        </p>
                         <div
-                            className="overflow-x-auto"
+                            className="hidden overflow-x-auto sm:block"
                             role="region"
                             aria-label="Tabla de usuarios; desplazamiento horizontal"
                             tabIndex={0}
@@ -569,6 +570,111 @@ export default function PaginaUsuarios() {
                                 </tbody>
                             </table>
                         </div>
+
+                        {cargando ? (
+                            <p className="px-5 py-10 text-center text-sm text-slate-400 sm:hidden">
+                                Cargando usuarios…
+                            </p>
+                        ) : usuarios.length === 0 ? (
+                            <p className="px-5 py-10 text-center text-sm text-slate-400 sm:hidden">
+                                No se encontraron usuarios.
+                            </p>
+                        ) : (
+                            <ul className="space-y-3 p-4 sm:hidden">
+                                {usuarios.map((usuario) => (
+                                    <TarjetaListado
+                                        key={usuario.id}
+                                        titulo={`${usuario.nombre} ${usuario.apellido}`}
+                                        subtitulo={usuario.correo}
+                                        insignia={
+                                            <span
+                                                className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium ${
+                                                    usuario.activo
+                                                        ? "bg-emerald-400/10 text-emerald-300"
+                                                        : "bg-slate-400/10 text-slate-400"
+                                                }`}
+                                            >
+                                                {usuario.activo
+                                                    ? "Activo"
+                                                    : "Inactivo"}
+                                            </span>
+                                        }
+                                        acciones={
+                                            <>
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        abrirEdicion(usuario)
+                                                    }
+                                                    aria-label={`Editar ${usuario.nombre}`}
+                                                    className="grid size-10 place-items-center rounded-lg border border-white/10 text-slate-300 transition hover:bg-white/5"
+                                                >
+                                                    <Pencil className="size-4" />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    disabled={
+                                                        usuario.id === usuarioActualId ||
+                                                        operacionId === usuario.id
+                                                    }
+                                                    onClick={() =>
+                                                        void cambiarEstado(usuario)
+                                                    }
+                                                    aria-label={
+                                                        usuario.activo
+                                                            ? `Desactivar ${usuario.nombre}`
+                                                            : `Activar ${usuario.nombre}`
+                                                    }
+                                                    className="grid size-10 place-items-center rounded-lg border border-white/10 text-slate-300 transition hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-40"
+                                                >
+                                                    {usuario.activo ? (
+                                                        <UserRoundX className="size-4" />
+                                                    ) : (
+                                                        <UserRound className="size-4" />
+                                                    )}
+                                                </button>
+                                            </>
+                                        }
+                                    >
+                                        <FilaDato etiqueta="Rol">
+                                            <label className="sr-only">
+                                                Rol de {usuario.nombre}
+                                            </label>
+                                            <select
+                                                value={usuario.rol}
+                                                disabled={
+                                                    usuario.id === usuarioActualId ||
+                                                    operacionId === usuario.id
+                                                }
+                                                onChange={(evento) =>
+                                                    void cambiarRol(
+                                                        usuario,
+                                                        evento.target.value as RolUsuario,
+                                                    )
+                                                }
+                                                className="rounded-md border border-white/10 bg-surface-raised px-2.5 py-2 text-xs text-slate-300 outline-none focus:border-indigo-400/70 disabled:opacity-50"
+                                            >
+                                                {roles.map((rol) => (
+                                                    <option
+                                                        key={rol.value}
+                                                        value={rol.value}
+                                                    >
+                                                        {rol.label}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </FilaDato>
+                                        <FilaDato etiqueta="Alta">
+                                            {new Intl.DateTimeFormat("es", {
+                                                dateStyle: "medium",
+                                            }).format(
+                                                new Date(usuario.creadaEn),
+                                            )}
+                                        </FilaDato>
+                                    </TarjetaListado>
+                                ))}
+                            </ul>
+                        )}
                     </div>
 
                     {paginacion.totalPaginas > 1 && (
@@ -623,7 +729,7 @@ export default function PaginaUsuarios() {
                         role="dialog"
                         aria-modal="true"
                         aria-labelledby="modal-usuario-titulo"
-                        className="w-full max-w-xl rounded-2xl border border-white/10 bg-surface-raised p-6 shadow-2xl"
+                        className="my-auto max-h-[calc(100dvh-2rem)] w-full max-w-xl overflow-y-auto rounded-2xl border border-white/10 bg-surface-raised p-6 shadow-2xl"
                     >
                         <div className="flex items-start justify-between gap-4">
                             <div>

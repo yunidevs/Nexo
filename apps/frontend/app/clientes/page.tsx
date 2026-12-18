@@ -16,6 +16,10 @@ import {
 import { FormEvent, useEffect, useState } from "react";
 import { apiRequest } from "@/app/lib/api";
 import { EncabezadoPagina } from "@/app/components/encabezado-pagina";
+import {
+    FilaDato,
+    TarjetaListado,
+} from "@/app/components/tarjeta-listado";
 
 interface Cliente {
     id: string;
@@ -504,7 +508,7 @@ export default function PaginaClientes() {
                             <button
                                 type="button"
                                 onClick={abrirNuevo}
-                                className="inline-flex h-9 items-center gap-2 rounded-lg bg-indigo-500 px-3.5 text-[13px] font-semibold text-on-accent transition hover:bg-indigo-400"
+                                className="inline-flex h-10 items-center gap-2 rounded-lg bg-indigo-500 lg:h-9 px-3.5 text-[13px] font-semibold text-on-accent transition hover:bg-indigo-400"
                             >
                                 <Plus className="size-4" />
                                 Nuevo cliente
@@ -558,11 +562,8 @@ export default function PaginaClientes() {
                     )}
 
                     <div className="mt-6 overflow-hidden rounded-xl border border-white/[0.08] bg-white/[0.02]">
-                        <p className="px-5 py-2 text-xs text-slate-400 sm:hidden">
-                            Desliza horizontalmente para ver todas las columnas.
-                        </p>
                         <div
-                            className="overflow-x-auto"
+                            className="hidden overflow-x-auto sm:block"
                             role="region"
                             aria-label="Tabla de clientes; desplazamiento horizontal"
                             tabIndex={0}
@@ -728,6 +729,136 @@ export default function PaginaClientes() {
                                 </tbody>
                             </table>
                         </div>
+
+                        {cargando ? (
+                            <p className="px-5 py-10 text-center text-sm text-slate-400 sm:hidden">
+                                Cargando clientes…
+                            </p>
+                        ) : clientes.length === 0 ? (
+                            <div className="px-5 py-10 text-center sm:hidden">
+                                <UserRound className="mx-auto size-6 text-slate-600" />
+                                <p className="mt-3 text-sm text-slate-400">
+                                    {termino
+                                        ? "No hay clientes que coincidan con la búsqueda."
+                                        : "Todavía no tienes clientes."}
+                                </p>
+                                {!termino && (
+                                    <button
+                                        type="button"
+                                        onClick={abrirNuevo}
+                                        className="mt-3 text-sm text-indigo-300 hover:text-indigo-200"
+                                    >
+                                        Agregar el primer cliente
+                                    </button>
+                                )}
+                            </div>
+                        ) : (
+                            <ul className="space-y-3 p-4 sm:hidden">
+                                {clientes.map((cliente) => (
+                                    <TarjetaListado
+                                        key={cliente.id}
+                                        titulo={
+                                            <span className="inline-flex items-center gap-2">
+                                                {cliente.nombre}{" "}
+                                                {cliente.apellido}
+                                                {cliente.posibleDuplicado && (
+                                                    <span
+                                                        title="Posible duplicado detectado"
+                                                        className="flex size-5 items-center justify-center rounded-full bg-amber-500/10 text-amber-500"
+                                                    >
+                                                        <CircleAlert className="size-3" />
+                                                    </span>
+                                                )}
+                                            </span>
+                                        }
+                                        subtitulo={
+                                            cliente.correo ||
+                                            cliente.telefono ||
+                                            undefined
+                                        }
+                                        insignia={
+                                            <span
+                                                className={`rounded-full px-2.5 py-1 text-xs ${
+                                                    cliente.activo
+                                                        ? "bg-emerald-500/10 text-emerald-300"
+                                                        : "bg-slate-500/10 text-slate-400"
+                                                }`}
+                                            >
+                                                {cliente.activo
+                                                    ? "Activo"
+                                                    : "Inactivo"}
+                                            </span>
+                                        }
+                                        acciones={
+                                            <>
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        void consultarCliente(
+                                                            cliente,
+                                                        )
+                                                    }
+                                                    aria-label={`Consultar historial de ${cliente.nombre}`}
+                                                    className="grid size-10 place-items-center rounded-lg border border-white/10 text-slate-400 transition hover:bg-white/5 hover:text-foreground"
+                                                >
+                                                    <Clock3 className="size-4" />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        abrirEdicion(cliente)
+                                                    }
+                                                    aria-label={`Editar ${cliente.nombre}`}
+                                                    className="grid size-10 place-items-center rounded-lg border border-white/10 text-slate-400 transition hover:bg-white/5 hover:text-foreground"
+                                                >
+                                                    <Pencil className="size-4" />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        void cambiarEstado(
+                                                            cliente,
+                                                        )
+                                                    }
+                                                    aria-label={`${cliente.activo ? "Desactivar" : "Activar"} ${cliente.nombre}`}
+                                                    className="grid size-10 place-items-center rounded-lg border border-white/10 text-slate-400 transition hover:bg-white/5 hover:text-foreground"
+                                                >
+                                                    {cliente.activo ? (
+                                                        <UserRoundX className="size-4" />
+                                                    ) : (
+                                                        <UserRound className="size-4" />
+                                                    )}
+                                                </button>
+                                            </>
+                                        }
+                                    >
+                                        <FilaDato
+                                            etiqueta="Documento"
+                                            numerico
+                                        >
+                                            {cliente.documento || "—"}
+                                        </FilaDato>
+                                        <FilaDato etiqueta="Contacto">
+                                            {cliente.correo || "—"}
+                                            {cliente.telefono
+                                                ? ` · ${cliente.telefono}`
+                                                : ""}
+                                        </FilaDato>
+                                        <FilaDato etiqueta="Origen">
+                                            {cliente.origen === "MARKETPLACE"
+                                                ? "Marketplace"
+                                                : "Manual"}{" "}
+                                            ·{" "}
+                                            {new Intl.DateTimeFormat("es", {
+                                                dateStyle: "medium",
+                                            }).format(
+                                                new Date(cliente.creadaEn),
+                                            )}
+                                        </FilaDato>
+                                    </TarjetaListado>
+                                ))}
+                            </ul>
+                        )}
 
                         <footer className="flex items-center justify-between border-t border-white/[0.08] px-5 py-3 text-sm text-slate-500">
                             <span>

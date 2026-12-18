@@ -9,6 +9,7 @@ import { prisma } from "./database.js";
 import { redisPing, redisUrl } from "./lib/redis.js";
 import { AppError } from "./errors/app-error.js";
 import { errorHandler } from "./middleware/error-handler.js";
+import { createCsrfProtection } from "./middleware/csrf.middleware.js";
 import {
     createAuthService,
     type AuthService,
@@ -212,6 +213,21 @@ export const createApp = (deps: AppDependencies = {}) => {
     app.use(helmet());
     app.use(cors({ origin: config.corsOrigin, credentials: true }));
     app.use(cookieParser());
+    // CSRF: las cookies de sesión viajan cross-site en producción
+    // (SameSite=None), así que las mutaciones con cookie exigen una señal
+    // de origen fiable (Origin permitido o Sec-Fetch-Site same-*).
+    app.use(
+        createCsrfProtection(
+            [config.corsOrigin, config.frontendUrl].filter(
+                (origen): origen is string => typeof origen === "string",
+            ),
+        ),
+    );
+    // Las respuestas de la API nunca deben quedar en cachés compartidos.
+    app.use("/api", (_req, res, next) => {
+        res.set("Cache-Control", "no-store");
+        next();
+    });
     app.use(
         express.json({
             limit: "1mb",

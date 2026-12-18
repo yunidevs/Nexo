@@ -749,7 +749,7 @@ export default function PaginaProductos() {
                         <button
                             type="button"
                             onClick={abrirNuevo}
-                            className="inline-flex h-9 items-center gap-2 rounded-lg bg-indigo-500 px-3.5 text-[13px] font-semibold text-on-accent transition hover:bg-indigo-400"
+                            className="inline-flex h-10 items-center gap-2 rounded-lg bg-indigo-500 lg:h-9 px-3.5 text-[13px] font-semibold text-on-accent transition hover:bg-indigo-400"
                         >
                             <Plus className="size-4" />
                             Nuevo producto
@@ -1151,7 +1151,7 @@ export default function PaginaProductos() {
                         role="dialog"
                         aria-modal="true"
                         aria-labelledby="producto-detail-title"
-                        className="w-full max-w-lg rounded-2xl border border-white/10 bg-surface-raised p-6 shadow-2xl"
+                        className="my-auto max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-2xl border border-white/10 bg-surface-raised p-6 shadow-2xl"
                     >
                         {cargandoConsulta ? (
                             <div className="py-10 text-center text-slate-400">

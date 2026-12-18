@@ -4,6 +4,10 @@ import { CheckCircle2, Cpu, LoaderCircle, XCircle } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { EncabezadoPagina } from "@/app/components/encabezado-pagina";
 import {
+    FilaDato,
+    TarjetaListado,
+} from "@/app/components/tarjeta-listado";
+import {
     apiIa,
     Campo,
     claseBotonPrimario,
@@ -512,8 +516,8 @@ export default function PaginaConfiguracionIa() {
                                 <h2 className="font-semibold text-foreground">
                                     Consumo de los últimos 7 días
                                 </h2>
-                                <div className="mt-4 overflow-x-auto">
-                                    <table className="w-full text-sm">
+                                <div className="mt-4 hidden overflow-x-auto sm:block">
+                                    <table className="w-full min-w-[620px] text-sm">
                                         <thead>
                                             <tr className="border-b border-white/[0.08] text-left text-xs uppercase tracking-wide text-slate-500">
                                                 <th className="py-2 pr-4 font-medium">
@@ -558,6 +562,36 @@ export default function PaginaConfiguracionIa() {
                                         </tbody>
                                     </table>
                                 </div>
+                                <ul className="mt-4 space-y-3 sm:hidden">
+                                    {uso.totales.map((fila) => (
+                                        <TarjetaListado
+                                            key={`${fila.proveedor}:${fila.modelo ?? ""}`}
+                                            titulo={nombreProveedor(
+                                                fila.proveedor,
+                                            )}
+                                            subtitulo={fila.modelo ?? "—"}
+                                        >
+                                            <FilaDato
+                                                etiqueta="Solicitudes"
+                                                numerico
+                                            >
+                                                {fila.solicitudes}
+                                            </FilaDato>
+                                            <FilaDato
+                                                etiqueta="Tokens entrada"
+                                                numerico
+                                            >
+                                                {fila.tokensEntrada.toLocaleString()}
+                                            </FilaDato>
+                                            <FilaDato
+                                                etiqueta="Tokens salida"
+                                                numerico
+                                            >
+                                                {fila.tokensSalida.toLocaleString()}
+                                            </FilaDato>
+                                        </TarjetaListado>
+                                    ))}
+                                </ul>
                             </Tarjeta>
                         )}
 

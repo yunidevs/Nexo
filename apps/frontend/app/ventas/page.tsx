@@ -466,7 +466,7 @@ export default function VentasPage() {
                             setMostrarFormulario((actual) => !actual);
                         }}
                         disabled={!clientes.length || !productos.length}
-                        className="inline-flex h-9 items-center gap-2 rounded-lg bg-indigo-500 px-3.5 text-[13px] font-semibold text-on-accent transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-50"
+                        className="inline-flex h-10 items-center gap-2 rounded-lg bg-indigo-500 lg:h-9 px-3.5 text-[13px] font-semibold text-on-accent transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                         {mostrarFormulario ? (
                             <X className="size-4" />
@@ -536,7 +536,7 @@ export default function VentasPage() {
                     </div>
 
                     <div className="mt-6 space-y-3">
-                        <div className="grid gap-2 text-[10px] font-semibold uppercase tracking-wider text-slate-500 sm:grid-cols-[minmax(0,1fr)_110px_140px_130px_36px]">
+                        <div className="hidden gap-2 text-[10px] font-semibold uppercase tracking-wider text-slate-500 sm:grid sm:grid-cols-[minmax(0,1fr)_110px_140px_130px_36px]">
                             <span>Producto</span>
                             <span>Cantidad</span>
                             <span>Precio unitario</span>
@@ -591,6 +591,7 @@ export default function VentasPage() {
                                             })
                                         }
                                         aria-label="Cantidad"
+                                        placeholder="Cantidad"
                                         className="rounded-lg border border-white/10 bg-surface px-3 py-2.5 text-sm text-foreground"
                                     />
                                     <p className="self-center text-sm text-slate-300">

@@ -17,6 +17,29 @@ export const metadata: Metadata = {
         "Nexo ERP integra la gestión de tu empresa con un marketplace de productos y proveedores: inventario, ventas, clientes y nuevas oportunidades comerciales desde una sola plataforma.",
 };
 
+const SITIO =
+    process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+
+const JSON_LD = {
+    "@context": "https://schema.org",
+    "@graph": [
+        {
+            "@type": "Organization",
+            "@id": `${SITIO}/#organizacion`,
+            name: "Nexo ERP",
+            url: SITIO,
+            logo: `${SITIO}/favicon.ico`,
+        },
+        {
+            "@type": "WebSite",
+            "@id": `${SITIO}/#sitio`,
+            name: "Nexo ERP",
+            url: SITIO,
+            publisher: { "@id": `${SITIO}/#organizacion` },
+        },
+    ],
+};
+
 const MODULOS = [
     {
         numero: "01",
@@ -41,6 +64,10 @@ export default function Home() {
             id="inicio"
             className="landing-page relative flex min-h-[100svh] flex-col overflow-x-clip bg-[#F4F1E8] pb-20 text-[#252723] selection:bg-[#D9E8A5] selection:text-[#25382A] lg:pb-0"
         >
+            <script
+                type="application/ld+json"
+                dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD) }}
+            />
             {/* Materia orgánica: un único lavado de lima, muy difuso. */}
             <div
                 aria-hidden="true"

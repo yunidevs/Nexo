@@ -3,6 +3,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiRequest } from "@/app/lib/api";
 import { EncabezadoPagina } from "@/app/components/encabezado-pagina";
+import {
+    FilaDato,
+    TarjetaListado,
+} from "@/app/components/tarjeta-listado";
 
 type EstadoFactura = "EMITIDA" | "ANULADA";
 
@@ -63,8 +67,8 @@ const ETIQUETAS_ESTADO: Record<EstadoFactura, string> = {
 };
 
 const CLASES_ESTADO: Record<EstadoFactura, string> = {
-    EMITIDA: "bg-emerald-100 text-emerald-700",
-    ANULADA: "bg-rose-100 text-rose-700",
+    EMITIDA: "bg-emerald-500/10 text-emerald-300",
+    ANULADA: "bg-rose-500/10 text-rose-300",
 };
 
 const ETIQUETAS_CFE: Record<string, string> = {
@@ -74,9 +78,9 @@ const ETIQUETAS_CFE: Record<string, string> = {
 };
 
 const CLASES_CFE: Record<string, string> = {
-    TIMBRADO: "bg-sky-100 text-sky-700",
-    PENDIENTE: "bg-amber-100 text-amber-700",
-    ERROR: "bg-rose-100 text-rose-700",
+    TIMBRADO: "bg-sky-500/10 text-sky-300",
+    PENDIENTE: "bg-amber-500/10 text-amber-300",
+    ERROR: "bg-rose-500/10 text-rose-300",
 };
 
 export default function PaginaFacturas() {
@@ -137,30 +141,36 @@ export default function PaginaFacturas() {
             {error && (
                 <div
                     role="alert"
-                    className="mt-6 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+                    className="mt-6 rounded-xl border border-rose-500/20 bg-rose-500/[0.06] px-4 py-3 text-sm text-rose-300"
                 >
                     {error}
                 </div>
             )}
 
             {cargando ? (
-                <p className="mt-8 text-sm text-slate-500">
+                <p className="mt-8 text-sm text-slate-400">
                     Cargando facturas…
                 </p>
             ) : facturas.length === 0 ? (
-                <div className="mt-8 rounded-xl border border-slate-200 bg-white px-6 py-10 text-center">
-                    <p className="text-sm font-medium text-slate-700">
+                <div className="mt-8 rounded-xl border border-white/[0.08] bg-white/[0.02] px-6 py-10 text-center">
+                    <p className="text-sm font-medium text-slate-200">
                         Todavía no hay facturas emitidas.
                     </p>
-                    <p className="mt-1 text-[13px] text-slate-500">
+                    <p className="mt-1 text-[13px] text-slate-400">
                         Se generan automáticamente al confirmar cada venta.
                     </p>
                 </div>
             ) : (
-                <div className="mt-6 overflow-x-auto rounded-xl border border-slate-200 bg-white">
-                    <table className="w-full text-[13px]">
+                <div className="mt-6 overflow-hidden rounded-xl border border-white/[0.08] bg-white/[0.02]">
+                    <div
+                        className="hidden overflow-x-auto sm:block"
+                        role="region"
+                        aria-label="Tabla de facturas; desplazamiento horizontal"
+                        tabIndex={0}
+                    >
+                    <table className="w-full min-w-[560px] text-[13px]">
                         <thead>
-                            <tr className="border-b border-slate-200 text-left text-[11px] uppercase tracking-wide text-slate-500">
+                            <tr className="border-b border-white/[0.08] bg-white/[0.025] text-left text-[11px] uppercase tracking-wide text-slate-400">
                                 <th className="px-4 py-2.5">Número</th>
                                 <th className="px-4 py-2.5">Fecha</th>
                                 <th className="px-4 py-2.5">Cliente</th>
@@ -175,15 +185,15 @@ export default function PaginaFacturas() {
                                 <tr
                                     key={factura.id}
                                     onClick={() => void abrirDetalle(factura)}
-                                    className="cursor-pointer border-b border-slate-100 transition hover:bg-slate-50 last:border-0"
+                                    className="cursor-pointer border-b border-white/[0.05] transition hover:bg-white/[0.03] last:border-0"
                                 >
-                                    <td className="px-4 py-3 font-mono text-[12px] font-semibold text-slate-800">
+                                    <td className="px-4 py-3 font-mono text-[12px] font-semibold text-slate-200">
                                         #{String(factura.numero).padStart(6, "0")}
                                     </td>
-                                    <td className="px-4 py-3 text-slate-600">
+                                    <td className="px-4 py-3 text-slate-400">
                                         {formatoFecha(factura.fecha)}
                                     </td>
-                                    <td className="px-4 py-3 text-slate-700">
+                                    <td className="px-4 py-3 text-slate-200">
                                         {factura.clienteNombre}
                                     </td>
                                     <td className="px-4 py-3">
@@ -194,7 +204,7 @@ export default function PaginaFacturas() {
                                         </span>
                                         {factura.cfeEstado ? (
                                             <span
-                                                className={`ml-1.5 inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${CLASES_CFE[factura.cfeEstado] ?? "bg-slate-100 text-slate-600"}`}
+                                                className={`ml-1.5 inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${CLASES_CFE[factura.cfeEstado] ?? "bg-white/[0.06] text-slate-400"}`}
                                                 title={
                                                     factura.cfeNumero
                                                         ? `CFE N° ${factura.cfeNumero}`
@@ -207,27 +217,80 @@ export default function PaginaFacturas() {
                                             </span>
                                         ) : null}
                                     </td>
-                                    <td className="px-4 py-3 text-right font-medium text-slate-800">
+                                    <td className="px-4 py-3 text-right font-medium text-foreground">
                                         {formatoMoneda(factura.total)}
                                     </td>
                                 </tr>
                             ))}
                         </tbody>
                     </table>
+                    </div>
+
+                    <ul className="space-y-3 p-4 sm:hidden">
+                        {facturas.map((factura) => (
+                                <TarjetaListado
+                                    key={factura.id}
+                                    titulo={
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                void abrirDetalle(factura)
+                                            }
+                                            className="font-mono text-sm font-semibold text-slate-200 hover:text-indigo-200"
+                                        >
+                                            #{String(factura.numero).padStart(6, "0")}
+                                        </button>
+                                    }
+                                    subtitulo={factura.clienteNombre}
+                                    insignia={
+                                        <>
+                                            <span
+                                                className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${CLASES_ESTADO[factura.estado]}`}
+                                            >
+                                                {ETIQUETAS_ESTADO[factura.estado]}
+                                            </span>
+                                            {factura.cfeEstado ? (
+                                                <span
+                                                    className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${CLASES_CFE[factura.cfeEstado] ?? "bg-white/[0.06] text-slate-400"}`}
+                                                    title={
+                                                        factura.cfeNumero
+                                                            ? `CFE N° ${factura.cfeNumero}`
+                                                            : undefined
+                                                    }
+                                                >
+                                                    {ETIQUETAS_CFE[
+                                                        factura.cfeEstado
+                                                    ] ?? factura.cfeEstado}
+                                                </span>
+                                            ) : null}
+                                        </>
+                                    }
+                                >
+                                    <FilaDato etiqueta="Fecha">
+                                        {formatoFecha(factura.fecha)}
+                                    </FilaDato>
+                                    <FilaDato etiqueta="Total" numerico>
+                                        <span className="font-semibold text-foreground">
+                                            {formatoMoneda(factura.total)}
+                                        </span>
+                                    </FilaDato>
+                                </TarjetaListado>
+                        ))}
+                    </ul>
                 </div>
             )}
 
             {paginacion && paginacion.totalPaginas > 1 && (
-                <div className="mt-4 flex items-center justify-center gap-2 text-[13px]">
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-[13px]">
                     <button
                         type="button"
                         disabled={pagina <= 1}
                         onClick={() => setPagina((p) => p - 1)}
-                        className="rounded-md border border-slate-200 bg-white px-3 py-1 disabled:opacity-40"
+                        className="rounded-md border border-white/10 bg-white/[0.03] px-3 py-1.5 text-slate-300 hover:bg-white/[0.07] disabled:opacity-40"
                     >
                         Anterior
                     </button>
-                    <span className="text-slate-500">
+                    <span className="text-slate-400">
                         {pagina} / {paginacion.totalPaginas} ·{" "}
                         {paginacion.total} facturas
                     </span>
@@ -235,7 +298,7 @@ export default function PaginaFacturas() {
                         type="button"
                         disabled={pagina >= paginacion.totalPaginas}
                         onClick={() => setPagina((p) => p + 1)}
-                        className="rounded-md border border-slate-200 bg-white px-3 py-1 disabled:opacity-40"
+                        className="rounded-md border border-white/10 bg-white/[0.03] px-3 py-1.5 text-slate-300 hover:bg-white/[0.07] disabled:opacity-40"
                     >
                         Siguiente
                     </button>
@@ -253,21 +316,21 @@ export default function PaginaFacturas() {
                     }}
                 >
                     <div
-                        className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"
+                        className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-2xl border border-white/[0.08] bg-surface-raised p-6 shadow-xl"
                         onClick={(evento) => evento.stopPropagation()}
                     >
                         {cargandoDetalle || !detalle ? (
-                            <p className="text-sm text-slate-500">
+                            <p className="text-sm text-slate-400">
                                 Cargando detalle…
                             </p>
                         ) : (
                             <>
                                 <div className="flex items-start justify-between">
                                     <div>
-                                        <p className="font-mono text-lg font-bold text-slate-900">
+                                        <p className="font-mono text-lg font-bold text-foreground">
                                             Factura #{String(detalle.numero).padStart(6, "0")}
                                         </p>
-                                        <p className="text-[13px] text-slate-500">
+                                        <p className="text-[13px] text-slate-400">
                                             {detalle.empresa.nombre}
                                         </p>
                                     </div>
@@ -280,37 +343,37 @@ export default function PaginaFacturas() {
 
                                 <dl className="mt-5 space-y-2 text-[13px]">
                                     <div className="flex justify-between">
-                                        <dt className="text-slate-500">
+                                        <dt className="text-slate-400">
                                             Fecha de emisión
                                         </dt>
-                                        <dd className="text-slate-800">
+                                        <dd className="text-slate-200">
                                             {formatoFecha(detalle.fecha)}
                                         </dd>
                                     </div>
                                     <div className="flex justify-between">
-                                        <dt className="text-slate-500">
+                                        <dt className="text-slate-400">
                                             Cliente
                                         </dt>
-                                        <dd className="text-slate-800">
+                                        <dd className="text-slate-200">
                                             {detalle.clienteNombre}
                                         </dd>
                                     </div>
                                     <div className="flex justify-between gap-4">
-                                        <dt className="text-slate-500">
+                                        <dt className="text-slate-400">
                                             Facturación electrónica
                                         </dt>
-                                        <dd className="text-right text-slate-800">
+                                        <dd className="text-right text-slate-200">
                                             {detalle.cfeEstado ? (
                                                 <>
                                                     <span
-                                                        className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${CLASES_CFE[detalle.cfeEstado] ?? "bg-slate-100 text-slate-600"}`}
+                                                        className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${CLASES_CFE[detalle.cfeEstado] ?? "bg-white/[0.06] text-slate-400"}`}
                                                     >
                                                         {ETIQUETAS_CFE[
                                                             detalle.cfeEstado
                                                         ] ?? detalle.cfeEstado}
                                                     </span>
                                                     {detalle.cfeNumero ? (
-                                                        <span className="ml-1.5 font-mono text-[11px] text-slate-500">
+                                                        <span className="ml-1.5 font-mono text-[11px] text-slate-400">
                                                             N° {detalle.cfeNumero}
                                                         </span>
                                                     ) : null}
@@ -323,10 +386,10 @@ export default function PaginaFacturas() {
                                     {detalle.estado === "ANULADA" &&
                                         detalle.anuladaEn && (
                                             <div className="flex justify-between">
-                                                <dt className="text-slate-500">
+                                                <dt className="text-slate-400">
                                                     Anulada el
                                                 </dt>
-                                                <dd className="text-rose-600">
+                                                <dd className="text-rose-400">
                                                     {formatoFechaHora(
                                                         detalle.anuladaEn,
                                                     )}
@@ -335,36 +398,36 @@ export default function PaginaFacturas() {
                                         )}
                                 </dl>
 
-                                <div className="mt-5 space-y-1.5 border-t border-slate-100 pt-4 text-[13px]">
+                                <div className="mt-5 space-y-1.5 border-t border-white/[0.06] pt-4 text-[13px]">
                                     <div className="flex justify-between">
-                                        <span className="text-slate-500">
+                                        <span className="text-slate-400">
                                             Subtotal
                                         </span>
-                                        <span className="text-slate-800">
+                                        <span className="text-slate-200">
                                             {formatoMoneda(detalle.subtotal)}
                                         </span>
                                     </div>
                                     <div className="flex justify-between">
-                                        <span className="text-slate-500">
+                                        <span className="text-slate-400">
                                             Descuento
                                         </span>
-                                        <span className="text-slate-800">
+                                        <span className="text-slate-200">
                                             −{formatoMoneda(detalle.descuento)}
                                         </span>
                                     </div>
                                     <div className="flex justify-between">
-                                        <span className="text-slate-500">
+                                        <span className="text-slate-400">
                                             Impuesto
                                         </span>
-                                        <span className="text-slate-800">
+                                        <span className="text-slate-200">
                                             {formatoMoneda(detalle.impuesto)}
                                         </span>
                                     </div>
-                                    <div className="flex justify-between border-t border-slate-100 pt-2 text-[15px] font-semibold">
-                                        <span className="text-slate-800">
+                                    <div className="flex justify-between border-t border-white/[0.06] pt-2 text-[15px] font-semibold">
+                                        <span className="text-slate-200">
                                             Total
                                         </span>
-                                        <span className="text-slate-900">
+                                        <span className="text-foreground">
                                             {formatoMoneda(detalle.total)}
                                         </span>
                                     </div>

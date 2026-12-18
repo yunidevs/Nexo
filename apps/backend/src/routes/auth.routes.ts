@@ -55,6 +55,7 @@ export const createAuthRoutes = (
         (id, empresaId) => authService.validarSesion(id, empresaId),
     ));
     router.get("/perfil", controller.perfil);
+    router.post("/renovar-sesion", controller.renovarSesion);
     router.post("/cerrar-sesion", controller.cerrarSesion);
 
     return router;

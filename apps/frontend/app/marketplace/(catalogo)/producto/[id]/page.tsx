@@ -9,6 +9,9 @@ import { VistaProducto } from "./vista-producto";
 
 type Params = { params: Promise<{ id: string }> };
 
+const SITIO =
+    process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+
 async function obtenerDetalle(id: string) {
     try {
         const resultado = await apiRequest(
@@ -65,24 +68,52 @@ export default async function PaginaProductoMarketplace({ params }: Params) {
 
     const jsonLd = {
         "@context": "https://schema.org",
-        "@type": "Product",
-        name: producto.nombre,
-        sku: producto.sku,
-        ...(producto.imagenUrl ? { image: producto.imagenUrl } : {}),
-        brand: {
-            "@type": "Brand",
-            name: producto.empresa.nombre,
-        },
-        offers: {
-            "@type": "Offer",
-            url: `/marketplace/producto/${producto.id}`,
-            priceCurrency: "UYU",
-            price: Number(producto.precioVenta),
-            availability:
-                producto.stock > 0
-                    ? "https://schema.org/InStock"
-                    : "https://schema.org/OutOfStock",
-        },
+        "@graph": [
+            {
+                "@type": "Product",
+                "@id": `/marketplace/producto/${producto.id}#producto`,
+                name: producto.nombre,
+                sku: producto.sku,
+                ...(producto.imagenUrl ? { image: producto.imagenUrl } : {}),
+                brand: {
+                    "@type": "Brand",
+                    name: producto.empresa.nombre,
+                },
+                offers: {
+                    "@type": "Offer",
+                    url: `${SITIO}/marketplace/producto/${producto.id}`,
+                    priceCurrency: "UYU",
+                    price: Number(producto.precioVenta),
+                    availability:
+                        producto.stock > 0
+                            ? "https://schema.org/InStock"
+                            : "https://schema.org/OutOfStock",
+                },
+            },
+            {
+                "@type": "BreadcrumbList",
+                itemListElement: [
+                    {
+                        "@type": "ListItem",
+                        position: 1,
+                        name: "Marketplace",
+                        item: `${SITIO}/marketplace`,
+                    },
+                    {
+                        "@type": "ListItem",
+                        position: 2,
+                        name: "Productos",
+                        item: `${SITIO}/marketplace/productos`,
+                    },
+                    {
+                        "@type": "ListItem",
+                        position: 3,
+                        name: producto.nombre,
+                        item: `${SITIO}/marketplace/producto/${producto.id}`,
+                    },
+                ],
+            },
+        ],
     };
 
     return (

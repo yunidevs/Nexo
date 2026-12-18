@@ -13,6 +13,10 @@ import {
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { apiRequest } from "@/app/lib/api";
 import { EncabezadoPagina } from "@/app/components/encabezado-pagina";
+import {
+    FilaDato,
+    TarjetaListado,
+} from "@/app/components/tarjeta-listado";
 
 interface Categoria {
     id: string;
@@ -280,7 +284,7 @@ export default function PaginaCategorias() {
                             <button
                                 type="button"
                                 onClick={abrirNuevo}
-                                className="inline-flex h-9 items-center gap-2 rounded-lg bg-indigo-500 px-3.5 text-[13px] font-semibold text-on-accent transition hover:bg-indigo-400"
+                                className="inline-flex h-10 items-center gap-2 rounded-lg bg-indigo-500 lg:h-9 px-3.5 text-[13px] font-semibold text-on-accent transition hover:bg-indigo-400"
                             >
                                 <Plus className="size-4" />
                                 Nueva categoría
@@ -334,11 +338,8 @@ export default function PaginaCategorias() {
                     )}
 
                     <div className="mt-6 overflow-hidden rounded-xl border border-white/[0.08] bg-white/[0.02]">
-                        <p className="px-5 py-2 text-xs text-slate-400 sm:hidden">
-                            Desliza horizontalmente para ver todas las columnas.
-                        </p>
                         <div
-                            className="overflow-x-auto"
+                            className="hidden overflow-x-auto sm:block"
                             role="region"
                             aria-label="Tabla de categorías; desplazamiento horizontal"
                             tabIndex={0}
@@ -469,6 +470,90 @@ export default function PaginaCategorias() {
                                 </tbody>
                             </table>
                         </div>
+
+                        {cargando ? (
+                            <p className="px-5 py-10 text-center text-sm text-slate-400 sm:hidden">
+                                Cargando categorías…
+                            </p>
+                        ) : categorias.length === 0 ? (
+                            <div className="px-5 py-10 text-center sm:hidden">
+                                <Tag className="mx-auto size-6 text-slate-600" />
+                                <p className="mt-3 text-sm text-slate-400">
+                                    {termino
+                                        ? "No hay categorías que coincidan con la búsqueda."
+                                        : "Todavía no tienes categorías."}
+                                </p>
+                                {!termino && (
+                                    <button
+                                        type="button"
+                                        onClick={abrirNuevo}
+                                        className="mt-3 text-sm text-indigo-300 hover:text-indigo-200"
+                                    >
+                                        Agregar la primera categoría
+                                    </button>
+                                )}
+                            </div>
+                        ) : (
+                            <ul className="space-y-3 p-4 sm:hidden">
+                                {categorias.map((categoria) => (
+                                    <TarjetaListado
+                                        key={categoria.id}
+                                        titulo={categoria.nombre}
+                                        subtitulo={`Añadida ${new Intl.DateTimeFormat(
+                                            "es",
+                                            { dateStyle: "medium" },
+                                        ).format(new Date(categoria.creadaEn))}`}
+                                        insignia={
+                                            <span
+                                                className={`rounded-full px-2.5 py-1 text-xs ${
+                                                    categoria.activo
+                                                        ? "bg-emerald-500/10 text-emerald-300"
+                                                        : "bg-slate-500/10 text-slate-400"
+                                                }`}
+                                            >
+                                                {categoria.activo
+                                                    ? "Activa"
+                                                    : "Inactiva"}
+                                            </span>
+                                        }
+                                        acciones={
+                                            <>
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        abrirEdicion(categoria)
+                                                    }
+                                                    aria-label={`Editar ${categoria.nombre}`}
+                                                    className="grid size-10 place-items-center rounded-lg border border-white/10 text-slate-400 transition hover:bg-white/5 hover:text-foreground"
+                                                >
+                                                    <Pencil className="size-4" />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        void cambiarEstado(
+                                                            categoria,
+                                                        )
+                                                    }
+                                                    aria-label={`${categoria.activo ? "Desactivar" : "Activar"} ${categoria.nombre}`}
+                                                    className="grid size-10 place-items-center rounded-lg border border-white/10 text-slate-400 transition hover:bg-white/5 hover:text-foreground"
+                                                >
+                                                    {categoria.activo ? (
+                                                        <Ban className="size-4" />
+                                                    ) : (
+                                                        <Tag className="size-4" />
+                                                    )}
+                                                </button>
+                                            </>
+                                        }
+                                    >
+                                        <FilaDato etiqueta="Descripción">
+                                            {categoria.descripcion || "—"}
+                                        </FilaDato>
+                                    </TarjetaListado>
+                                ))}
+                            </ul>
+                        )}
                     </div>
 
                     {paginacion.totalPaginas > 1 && (
@@ -563,7 +648,7 @@ export default function PaginaCategorias() {
                         role="dialog"
                         aria-modal="true"
                         aria-labelledby="category-form-title"
-                        className="w-full max-w-lg rounded-2xl border border-white/[0.08] bg-surface p-6 shadow-2xl"
+                        className="my-auto max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-2xl border border-white/[0.08] bg-surface p-6 shadow-2xl"
                     >
                         <div className="flex items-center justify-between gap-4">
                             <div>

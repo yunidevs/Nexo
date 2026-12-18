@@ -3,6 +3,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiRequest } from "@/app/lib/api";
 import { EncabezadoPagina } from "@/app/components/encabezado-pagina";
+import {
+    FilaDato,
+    TarjetaListado,
+} from "@/app/components/tarjeta-listado";
 
 type TipoCartera = "cxc" | "cxp";
 type EstadoItem = "PENDIENTE" | "PAGADA";
@@ -66,10 +70,10 @@ const ETIQUETAS_TRAMO: Record<string, string> = {
 };
 
 const CLASES_TRAMO: Record<string, string> = {
-    corriente: "bg-emerald-100 text-emerald-700",
-    d31_60: "bg-amber-100 text-amber-700",
-    d61_90: "bg-orange-100 text-orange-700",
-    mas90: "bg-rose-100 text-rose-700",
+    corriente: "bg-emerald-500/10 text-emerald-300",
+    d31_60: "bg-amber-500/10 text-amber-300",
+    d61_90: "bg-orange-500/10 text-orange-300",
+    mas90: "bg-rose-500/10 text-rose-300",
 };
 
 export default function PaginaCartera() {
@@ -139,13 +143,13 @@ export default function PaginaCartera() {
                         className={`rounded-full px-4 py-2 text-[13px] font-semibold transition-colors ${
                             tipo === valor
                                 ? "bg-emerald-700 text-white"
-                                : "bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50"
+                                : "bg-white/[0.04] text-slate-300 ring-1 ring-white/10 hover:bg-white/[0.07] hover:text-slate-200"
                         }`}
                     >
                         {ETIQUETAS_TIPO[valor].titulo}
                     </button>
                 ))}
-                <span className="mx-1 h-5 w-px bg-slate-200" aria-hidden="true" />
+                <span className="mx-1 h-5 w-px bg-white/15" aria-hidden="true" />
                 {(
                     [
                         ["", "Todas"],
@@ -159,8 +163,8 @@ export default function PaginaCartera() {
                         onClick={() => cambiarEstado(valor)}
                         className={`rounded-full px-3.5 py-1.5 text-[12px] font-medium transition-colors ${
                             estado === valor
-                                ? "bg-slate-800 text-white"
-                                : "bg-white text-slate-500 ring-1 ring-slate-200 hover:bg-slate-50"
+                                ? "bg-foreground text-background"
+                                : "bg-white/[0.04] text-slate-400 ring-1 ring-white/10 hover:bg-white/[0.07] hover:text-slate-200"
                         }`}
                     >
                         {texto}
@@ -171,7 +175,7 @@ export default function PaginaCartera() {
             {error ? (
                 <p
                     role="alert"
-                    className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+                    className="mb-4 rounded-xl border border-rose-500/20 bg-rose-500/[0.06] px-4 py-3 text-sm text-rose-300"
                 >
                     {error}
                 </p>
@@ -180,47 +184,53 @@ export default function PaginaCartera() {
             {datos ? (
                 <>
                     <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-                        <div className="rounded-xl border border-slate-200 bg-white p-4">
+                        <div className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-4">
                             <p className="text-[11px] font-semibold tracking-wide text-slate-400 uppercase">
                                 Pendiente
                             </p>
-                            <p className="mt-1 text-xl font-bold text-slate-900">
+                            <p className="mt-1 text-xl font-bold text-foreground">
                                 {formatoMoneda(datos.resumen.pendiente)}
                             </p>
-                            <p className="text-[11.5px] text-slate-500">
+                            <p className="text-[11.5px] text-slate-400">
                                 {datos.resumen.documentosPendientes} documentos
                             </p>
                         </div>
-                        <div className="rounded-xl border border-slate-200 bg-white p-4">
+                        <div className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-4">
                             <p className="text-[11px] font-semibold tracking-wide text-slate-400 uppercase">
                                 Cobrado/Pagado
                             </p>
-                            <p className="mt-1 text-xl font-bold text-emerald-700">
+                            <p className="mt-1 text-xl font-bold text-emerald-300">
                                 {formatoMoneda(datos.resumen.pagado)}
                             </p>
                         </div>
                         {datos.resumen.vencimientos.map((vencimiento) => (
                             <div
                                 key={vencimiento.etiqueta}
-                                className="rounded-xl border border-slate-200 bg-white p-4"
+                                className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-4"
                             >
                                 <p className="text-[11px] font-semibold tracking-wide text-slate-400 uppercase">
                                     {vencimiento.etiqueta}
                                 </p>
-                                <p className="mt-1 text-lg font-bold text-slate-900">
+                                <p className="mt-1 text-lg font-bold text-foreground">
                                     {formatoMoneda(vencimiento.monto)}
                                 </p>
-                                <p className="text-[11.5px] text-slate-500">
+                                <p className="text-[11.5px] text-slate-400">
                                     {vencimiento.cantidad} docs
                                 </p>
                             </div>
                         ))}
                     </div>
 
-                    <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-                        <table className="w-full min-w-[760px] text-sm">
+                    <div className="overflow-hidden rounded-xl border border-white/[0.08] bg-white/[0.02]">
+                        <div
+                            className="hidden overflow-x-auto sm:block"
+                            role="region"
+                            aria-label="Tabla de cartera; desplazamiento horizontal"
+                            tabIndex={0}
+                        >
+                            <table className="w-full min-w-[760px] text-sm">
                             <thead>
-                                <tr className="border-b border-slate-100 text-left text-[11px] font-semibold tracking-wide text-slate-400 uppercase">
+                                <tr className="border-b border-white/[0.08] bg-white/[0.025] text-left text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
                                     <th className="px-4 py-3">Documento</th>
                                     <th className="px-4 py-3">{etiquetas.contraparte}</th>
                                     <th className="px-4 py-3">Fecha</th>
@@ -254,29 +264,29 @@ export default function PaginaCartera() {
                                     datos.items.map((item) => (
                                         <tr
                                             key={item.documentoId}
-                                            className="border-b border-slate-50 last:border-0"
+                                            className="border-b border-white/[0.05] last:border-0"
                                         >
-                                            <td className="px-4 py-3 font-mono text-xs text-slate-600">
+                                            <td className="px-4 py-3 font-mono text-xs text-slate-400">
                                                 {item.numero}
                                             </td>
-                                            <td className="px-4 py-3 font-medium text-slate-800">
+                                            <td className="px-4 py-3 font-medium text-foreground">
                                                 {item.contraparteNombre}
                                             </td>
-                                            <td className="px-4 py-3 text-slate-500">
+                                            <td className="px-4 py-3 text-slate-400">
                                                 {formatoFecha(item.fecha)}
                                             </td>
-                                            <td className="px-4 py-3 text-right tabular-nums">
+                                            <td className="px-4 py-3 text-right tabular-nums text-slate-300">
                                                 {formatoMoneda(item.total)}
                                             </td>
-                                            <td className="px-4 py-3 text-right tabular-nums text-emerald-700">
+                                            <td className="px-4 py-3 text-right tabular-nums text-emerald-300">
                                                 {formatoMoneda(item.pagado)}
                                             </td>
-                                            <td className="px-4 py-3 text-right font-semibold tabular-nums text-slate-900">
+                                            <td className="px-4 py-3 text-right font-semibold tabular-nums text-foreground">
                                                 {formatoMoneda(item.saldo)}
                                             </td>
                                             <td className="px-4 py-3">
                                                 <span
-                                                    className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold ${CLASES_TRAMO[item.tramo] ?? "bg-slate-100 text-slate-600"}`}
+                                                    className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold ${CLASES_TRAMO[item.tramo] ?? "bg-white/[0.06] text-slate-400"}`}
                                                 >
                                                     {ETIQUETAS_TRAMO[item.tramo] ??
                                                         item.tramo}{" "}
@@ -287,8 +297,8 @@ export default function PaginaCartera() {
                                                 <span
                                                     className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold ${
                                                         item.estado === "PENDIENTE"
-                                                            ? "bg-amber-100 text-amber-700"
-                                                            : "bg-emerald-100 text-emerald-700"
+                                                            ? "bg-amber-500/10 text-amber-300"
+                                                            : "bg-emerald-500/10 text-emerald-300"
                                                     }`}
                                                 >
                                                     {item.estado === "PENDIENTE"
@@ -300,11 +310,71 @@ export default function PaginaCartera() {
                                     ))
                                 )}
                             </tbody>
-                        </table>
+                            </table>
+                        </div>
+
+                        {cargando ? (
+                            <p className="px-5 py-10 text-center text-sm text-slate-400 sm:hidden">
+                                Cargando…
+                            </p>
+                        ) : datos.items.length === 0 ? (
+                            <p className="px-5 py-10 text-center text-sm text-slate-400 sm:hidden">
+                                No hay documentos para mostrar.
+                            </p>
+                        ) : (
+                            <ul className="space-y-3 p-4 sm:hidden">
+                                {datos.items.map((item) => (
+                                    <TarjetaListado
+                                        key={item.documentoId}
+                                        titulo={item.numero}
+                                        subtitulo={item.contraparteNombre}
+                                        insignia={
+                                            <span
+                                                className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${CLASES_TRAMO[item.tramo] ?? "bg-white/[0.06] text-slate-400"}`}
+                                            >
+                                                {ETIQUETAS_TRAMO[item.tramo] ??
+                                                    item.tramo}{" "}
+                                                · {item.dias}d
+                                            </span>
+                                        }
+                                    >
+                                        <FilaDato etiqueta="Fecha">
+                                            {formatoFecha(item.fecha)}
+                                        </FilaDato>
+                                        <FilaDato etiqueta="Total" numerico>
+                                            {formatoMoneda(item.total)}
+                                        </FilaDato>
+                                        <FilaDato etiqueta="Pagado" numerico>
+                                            <span className="text-emerald-300">
+                                                {formatoMoneda(item.pagado)}
+                                            </span>
+                                        </FilaDato>
+                                        <FilaDato etiqueta="Saldo" numerico>
+                                            <span className="font-semibold text-foreground">
+                                                {formatoMoneda(item.saldo)}
+                                            </span>
+                                        </FilaDato>
+                                        <FilaDato etiqueta="Estado">
+                                            <span
+                                                className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                                                    item.estado === "PENDIENTE"
+                                                        ? "bg-amber-500/10 text-amber-300"
+                                                        : "bg-emerald-500/10 text-emerald-300"
+                                                }`}
+                                            >
+                                                {item.estado === "PENDIENTE"
+                                                    ? "Pendiente"
+                                                    : "Pagada"}
+                                            </span>
+                                        </FilaDato>
+                                    </TarjetaListado>
+                                ))}
+                            </ul>
+                        )}
                     </div>
 
                     {totalPaginas > 1 ? (
-                        <div className="mt-4 flex items-center justify-between text-sm text-slate-500">
+                        <div className="mt-4 flex items-center justify-between gap-2 text-sm text-slate-400">
                             <span>
                                 {datos.total} documentos · página {datos.pagina} de{" "}
                                 {totalPaginas}
@@ -314,7 +384,7 @@ export default function PaginaCartera() {
                                     type="button"
                                     disabled={pagina <= 1}
                                     onClick={() => setPagina((p) => p - 1)}
-                                    className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-40"
+                                    className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs font-semibold text-slate-300 hover:bg-white/[0.07] disabled:opacity-40"
                                 >
                                     Anterior
                                 </button>
@@ -322,7 +392,7 @@ export default function PaginaCartera() {
                                     type="button"
                                     disabled={pagina >= totalPaginas}
                                     onClick={() => setPagina((p) => p + 1)}
-                                    className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-40"
+                                    className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs font-semibold text-slate-300 hover:bg-white/[0.07] disabled:opacity-40"
                                 >
                                     Siguiente
                                 </button>
