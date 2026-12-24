@@ -1,6 +1,7 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter, Poppins } from "next/font/google";
 import { AppFrame } from "@/app/components/app-frame";
+import { PwaRuntime } from "@/app/components/pwa-runtime";
 import { SCRIPT_TEMA_INICIAL } from "@/app/lib/tema";
 import "./globals.css";
 
@@ -28,6 +29,28 @@ export const metadata: Metadata = {
   },
   description:
     "Gestiona clientes, productos, inventario, ventas y operaciones de tu empresa desde Nexo ERP.",
+  applicationName: "Nexo ERP",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black",
+    title: "Nexo ERP",
+  },
+  formatDetection: {
+    telephone: false,
+  },
+  icons: {
+    icon: [
+      { url: "/icons/nexo-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/nexo-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [
+      {
+        url: "/icons/apple-touch-icon.png",
+        sizes: "180x180",
+        type: "image/png",
+      },
+    ],
+  },
   alternates: {
     canonical: "/",
   },
@@ -39,6 +62,16 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
   },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: dark)", color: "#090a0d" },
+    { media: "(prefers-color-scheme: light)", color: "#f4f1e8" },
+  ],
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -54,6 +87,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           dangerouslySetInnerHTML={{ __html: SCRIPT_TEMA_INICIAL }}
         />
         <AppFrame>{children}</AppFrame>
+        <PwaRuntime />
       </body>
     </html>
   );

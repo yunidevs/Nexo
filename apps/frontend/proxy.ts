@@ -1,6 +1,53 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 export function proxy(request: NextRequest) {
+    const protocoloReenviado = request.headers
+        .get("x-forwarded-proto")
+        ?.split(",")[0]
+        ?.trim()
+        .toLowerCase();
+    const hostReenviado = request.headers
+        .get("x-forwarded-host")
+        ?.split(",")[0]
+        ?.trim();
+    let hostExterno = request.nextUrl.hostname;
+    let puertoExterno: string | undefined;
+    let hostReenviadoValido = false;
+    let hostnameExterno = request.nextUrl.hostname;
+    if (hostReenviado) {
+        try {
+            const hostAnalizado = new URL(`http://${hostReenviado}`);
+            if (
+                hostAnalizado.pathname === "/" &&
+                !hostAnalizado.username &&
+                !hostAnalizado.password
+            ) {
+                hostExterno = hostAnalizado.hostname;
+                puertoExterno = hostAnalizado.port;
+                hostnameExterno = hostAnalizado.hostname;
+                hostReenviadoValido = true;
+            }
+        } catch {
+            // Si el proxy envía un host inválido, conserva el host de la petición.
+        }
+    }
+    const esHttps =
+        protocoloReenviado === "https" ||
+        (!protocoloReenviado && request.nextUrl.protocol === "https:");
+    const hostLocal = ["localhost", "127.0.0.1", "[::1]"].includes(
+        hostnameExterno,
+    );
+
+    if (process.env.NODE_ENV === "production" && !esHttps && !hostLocal) {
+        const destinoSeguro = new URL(request.url);
+        destinoSeguro.protocol = "https:";
+        if (hostReenviadoValido) {
+            destinoSeguro.hostname = hostExterno;
+            destinoSeguro.port = puertoExterno ?? "";
+        }
+        return NextResponse.redirect(destinoSeguro, 308);
+    }
+
     if (
         request.nextUrl.pathname === "/automatizacion-ia" ||
         request.nextUrl.pathname.startsWith("/automatizacion-ia/") ||
@@ -9,8 +56,47 @@ export function proxy(request: NextRequest) {
     ) {
         return NextResponse.redirect(new URL("/dashboard", request.url));
     }
+
     const respuesta = NextResponse.next();
-    respuesta.headers.set("X-Robots-Tag", "noindex, nofollow");
+    const rutasPrivadas = [
+        "/auth",
+        "/cuenta",
+        "/dashboard",
+        "/clientes",
+        "/productos",
+        "/inventario",
+        "/categorias",
+        "/proveedores",
+        "/compras",
+        "/ventas",
+        "/facturas",
+        "/cartera",
+        "/reportes",
+        "/empresa",
+        "/usuarios",
+        "/contabilidad",
+        "/whatsapp",
+        "/automatizacion-ia",
+        "/seguimiento-pedido",
+        "/marketplace/gestion",
+        "/marketplace/resultado",
+        "/marketplace/seguimiento",
+    ];
+    if (
+        rutasPrivadas.some(
+            (ruta) =>
+                request.nextUrl.pathname === ruta ||
+                request.nextUrl.pathname.startsWith(`${ruta}/`),
+        )
+    ) {
+        respuesta.headers.set("X-Robots-Tag", "noindex, nofollow");
+    }
+    if (esHttps) {
+        respuesta.headers.set(
+            "Strict-Transport-Security",
+            "max-age=31536000",
+        );
+    }
     return respuesta;
 }
 
@@ -23,27 +109,6 @@ export function proxy(request: NextRequest) {
 // compilación.
 export const config = {
     matcher: [
-        "/auth/:path*",
-        "/cuenta/:path*",
-        "/dashboard/:path*",
-        "/clientes/:path*",
-        "/productos/:path*",
-        "/inventario/:path*",
-        "/categorias/:path*",
-        "/proveedores/:path*",
-        "/compras/:path*",
-        "/ventas/:path*",
-        "/facturas/:path*",
-        "/cartera/:path*",
-        "/reportes/:path*",
-        "/empresa/:path*",
-        "/usuarios/:path*",
-        "/contabilidad/:path*",
-        "/whatsapp/:path*",
-        "/automatizacion-ia/:path*",
-        "/seguimiento-pedido/:path*",
-        "/marketplace/gestion/:path*",
-        "/marketplace/resultado/:path*",
-        "/marketplace/seguimiento/:path*",
+        "/((?!_next/static|_next/image).*)",
     ],
 };
