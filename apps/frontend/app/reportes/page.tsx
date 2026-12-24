@@ -64,7 +64,7 @@ interface Venta {
     total: string | number;
     creadaEn: string;
     cliente: { nombre: string; apellido: string };
-    usuario: { id: string; nombre: string; apellido: string };
+    usuario: { id: string; nombre: string; apellido: string } | null;
     detalles: Array<{ cantidad: number }>;
 }
 
@@ -75,7 +75,7 @@ interface Compra {
     fechaCompra: string;
     creadaEn: string;
     proveedor: { nombre: string };
-    usuario: { nombre: string; apellido: string };
+    usuario: { nombre: string; apellido: string } | null;
     detalles: Array<{ cantidad: number }>;
 }
 
@@ -232,10 +232,11 @@ function esVenta(valor: unknown): valor is Venta {
         esRegistro(valor.cliente) &&
         esTexto(valor.cliente.nombre) &&
         esTexto(valor.cliente.apellido) &&
-        esRegistro(valor.usuario) &&
-        esTexto(valor.usuario.id) &&
-        esTexto(valor.usuario.nombre) &&
-        esTexto(valor.usuario.apellido) &&
+        (valor.usuario === null ||
+            (esRegistro(valor.usuario) &&
+                esTexto(valor.usuario.id) &&
+                esTexto(valor.usuario.nombre) &&
+                esTexto(valor.usuario.apellido))) &&
         Array.isArray(valor.detalles) &&
         valor.detalles.every(
             (detalle) =>
@@ -254,9 +255,10 @@ function esCompra(valor: unknown): valor is Compra {
         esTexto(valor.creadaEn) &&
         esRegistro(valor.proveedor) &&
         esTexto(valor.proveedor.nombre) &&
-        esRegistro(valor.usuario) &&
-        esTexto(valor.usuario.nombre) &&
-        esTexto(valor.usuario.apellido) &&
+        (valor.usuario === null ||
+            (esRegistro(valor.usuario) &&
+                esTexto(valor.usuario.nombre) &&
+                esTexto(valor.usuario.apellido))) &&
         Array.isArray(valor.detalles) &&
         valor.detalles.every(
             (detalle) =>
@@ -414,10 +416,9 @@ async function cargarReporte(tipo: TipoReporte): Promise<FilaReporte[]> {
                 venta.cliente.nombre,
                 venta.cliente.apellido,
             );
-            const vendedor = nombreCompleto(
-                venta.usuario.nombre,
-                venta.usuario.apellido,
-            );
+            const vendedor = venta.usuario
+                ? nombreCompleto(venta.usuario.nombre, venta.usuario.apellido)
+                : "Sin asignar";
             return {
                 ...aFila(venta.id, venta.creadaEn, [
                     venta.id.slice(0, 8).toUpperCase(),
@@ -438,10 +439,9 @@ async function cargarReporte(tipo: TipoReporte): Promise<FilaReporte[]> {
     if (tipo === "compras") {
         const compras = await cargarTodasLasPaginas("/compras", esCompra);
         return compras.map((compra) => {
-            const registrador = nombreCompleto(
-                compra.usuario.nombre,
-                compra.usuario.apellido,
-            );
+            const registrador = compra.usuario
+                ? nombreCompleto(compra.usuario.nombre, compra.usuario.apellido)
+                : "Sin asignar";
             return {
                 ...aFila(compra.id, compra.fechaCompra, [
                     compra.id.slice(0, 8).toUpperCase(),
@@ -537,6 +537,7 @@ async function cargarReporte(tipo: TipoReporte): Promise<FilaReporte[]> {
         Array<{ fecha: string; importe: number }>
     >();
     for (const venta of ventas) {
+        if (!venta.usuario) continue;
         const actual = ventasPorVendedor.get(venta.usuario.id) ?? [];
         actual.push({ fecha: venta.creadaEn, importe: Number(venta.total) });
         ventasPorVendedor.set(venta.usuario.id, actual);
@@ -563,30 +564,91 @@ async function cargarReporte(tipo: TipoReporte): Promise<FilaReporte[]> {
     });
 }
 
-function protegerValorCsv(valor: string | number) {
-    const texto = String(valor);
-    const seguro = /^[\s\u0000-\u001f]*[=+\-@]/.test(texto)
-        ? `'${texto}`
-        : texto;
-    return `"${seguro.replaceAll('"', '""')}"`;
-}
-
-function descargarCsv(nombre: string, columnas: string[], filas: FilaReporte[]) {
-    const contenido = [
+async function descargarExcel(
+    nombre: string,
+    columnas: string[],
+    filas: FilaReporte[],
+    filtros: { desde: string; hasta: string },
+) {
+    const XLSX = await import("xlsx");
+    const generado = new Date();
+    const periodo =
+        filtros.desde || filtros.hasta
+            ? `Período: ${filtros.desde || "Inicio"} - ${filtros.hasta || "Actual"}`
+            : "Período: Todos los registros";
+    const filasHoja: Array<Array<string | number>> = [
+        [`Reporte de ${nombre}`],
+        [`Generado: ${generado.toLocaleString("es")}`],
+        [periodo],
+        [],
         columnas,
         ...filas.map((fila) => fila.celdas),
-    ]
-        .map((fila) => fila.map(protegerValorCsv).join(","))
-        .join("\r\n");
-    const archivo = new Blob(["\uFEFF", contenido], {
-        type: "text/csv;charset=utf-8",
+        [],
+        ["", "", "Registros", filas.length],
+    ];
+
+    const hoja = XLSX.utils.aoa_to_sheet(filasHoja);
+    hoja["!cols"] = columnas.map((columna, indice) => ({
+        wch: Math.max(
+            columna.length + 2,
+            ...filas.map((fila) => String(fila.celdas[indice] ?? "").length + 2),
+        ),
+    }));
+    const libro = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(libro, hoja, nombre.slice(0, 31));
+    XLSX.writeFile(libro, `reporte-${nombre.toLocaleLowerCase("es")}.xlsx`);
+}
+
+async function descargarPdf(
+    nombre: string,
+    columnas: string[],
+    filas: FilaReporte[],
+    filtros: { desde: string; hasta: string },
+) {
+    const [{ jsPDF }, { default: autoTable }] = await Promise.all([
+        import("jspdf"),
+        import("jspdf-autotable"),
+    ]);
+    const documento = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+    const generado = new Date();
+
+    documento.setFont("helvetica", "bold");
+    documento.setFontSize(16);
+    documento.setTextColor(30, 41, 59);
+    documento.text(`Reporte de ${nombre}`, 14, 16);
+    documento.setFont("helvetica", "normal");
+    documento.setFontSize(9);
+    documento.setTextColor(100, 116, 139);
+    documento.text(`Generado: ${generado.toLocaleString("es")}`, 14, 22);
+    documento.text(
+        filtros.desde || filtros.hasta
+            ? `Periodo: ${filtros.desde || "Inicio"} - ${filtros.hasta || "Actual"}`
+            : "Periodo: Todos los registros",
+        14,
+        27,
+    );
+
+    autoTable(documento, {
+        startY: 33,
+        head: [columnas],
+        body: filas.map((fila) => fila.celdas.map((celda) => String(celda))),
+        styles: { font: "helvetica", fontSize: 8, textColor: [51, 65, 85] },
+        headStyles: { fillColor: [79, 70, 229], textColor: [255, 255, 255] },
+        alternateRowStyles: { fillColor: [248, 250, 252] },
+        margin: { left: 14, right: 14 },
+        didDrawPage: (datos) => {
+            documento.setFontSize(8);
+            documento.setTextColor(148, 163, 184);
+            documento.text(
+                `Página ${datos.pageNumber}`,
+                documento.internal.pageSize.getWidth() - 14,
+                documento.internal.pageSize.getHeight() - 8,
+                { align: "right" },
+            );
+        },
     });
-    const url = URL.createObjectURL(archivo);
-    const enlace = document.createElement("a");
-    enlace.href = url;
-    enlace.download = `reporte-${nombre.toLocaleLowerCase("es")}.csv`;
-    enlace.click();
-    URL.revokeObjectURL(url);
+
+    documento.save(`reporte-${nombre.toLocaleLowerCase("es")}.pdf`);
 }
 
 export default function ReportesPage() {
@@ -726,21 +788,40 @@ export default function ReportesPage() {
                 titulo="Reportes"
                 descripcion="Consulta la actividad y los datos de tu empresa."
                 acciones={
-                    <button
-                        type="button"
-                        onClick={() =>
-                            descargarCsv(
-                                reporteActual.nombre,
-                                reporteActual.columnas,
-                                filasFiltradas,
-                            )
-                        }
-                        disabled={cargando || Boolean(error) || filasFiltradas.length === 0}
-                        className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-3.5 text-[13px] font-medium text-slate-200 transition hover:bg-white/[0.08] disabled:cursor-not-allowed disabled:opacity-40"
-                    >
-                        <Download className="size-4" />
-                        Exportar CSV
-                    </button>
+                    <div className="flex flex-wrap gap-2">
+                        <button
+                            type="button"
+                            onClick={() =>
+                                void descargarExcel(
+                                    reporteActual.nombre,
+                                    reporteActual.columnas,
+                                    filasFiltradas,
+                                    { desde: fechaDesde, hasta: fechaHasta },
+                                )
+                            }
+                            disabled={cargando || Boolean(error)}
+                            className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-3.5 text-[13px] font-medium text-slate-200 transition hover:bg-white/[0.08] disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                            <Download className="size-4" />
+                            Excel
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() =>
+                                void descargarPdf(
+                                    reporteActual.nombre,
+                                    reporteActual.columnas,
+                                    filasFiltradas,
+                                    { desde: fechaDesde, hasta: fechaHasta },
+                                )
+                            }
+                            disabled={cargando || Boolean(error)}
+                            className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-3.5 text-[13px] font-medium text-slate-200 transition hover:bg-white/[0.08] disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                            <FileText className="size-4" />
+                            PDF
+                        </button>
+                    </div>
                 }
             />
 

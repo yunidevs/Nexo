@@ -20,8 +20,6 @@ const rutasWorkspace = new Set([
     "/empresa",
     "/usuarios",
     "/marketplace/gestion",
-    "/automatizacion-ia",
-    "/whatsapp",
 ]);
 
 export function AppFrame({ children }: { children: ReactNode }) {

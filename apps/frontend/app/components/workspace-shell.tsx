@@ -2,7 +2,6 @@
 
 import {
     Bell,
-    Bot,
     Boxes,
     ChevronDown,
     ChevronLeft,
@@ -14,7 +13,6 @@ import {
     LayoutDashboard,
     LogOut,
     Menu,
-    MessageCircle,
     Package,
     ReceiptText,
     Tag,
@@ -137,18 +135,6 @@ const grupos: Array<{
                 roles: ["ADMINISTRADOR", "VENDEDOR"],
             },
             {
-                nombre: "Automatización IA",
-                href: "/automatizacion-ia",
-                icono: Bot,
-                roles: ["ADMINISTRADOR", "VENDEDOR"],
-            },
-            {
-                nombre: "WhatsApp",
-                href: "/whatsapp",
-                icono: MessageCircle,
-                roles: ["ADMINISTRADOR", "VENDEDOR"],
-            },
-            {
                 nombre: "Contabilidad",
                 href: "/contabilidad",
                 icono: Landmark,
@@ -177,8 +163,6 @@ const tituloPorRuta: Record<string, string> = {
     "/marketplace/gestion": "Marketplace",
     "/reportes": "Reportes",
     "/contabilidad": "Contabilidad",
-    "/automatizacion-ia": "Automatización IA",
-    "/whatsapp": "WhatsApp",
     "/empresa": "Empresa",
     "/usuarios": "Usuarios",
 };

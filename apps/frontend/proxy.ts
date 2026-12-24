@@ -1,6 +1,14 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 
-export function proxy() {
+export function proxy(request: NextRequest) {
+    if (
+        request.nextUrl.pathname === "/automatizacion-ia" ||
+        request.nextUrl.pathname.startsWith("/automatizacion-ia/") ||
+        request.nextUrl.pathname === "/whatsapp" ||
+        request.nextUrl.pathname.startsWith("/whatsapp/")
+    ) {
+        return NextResponse.redirect(new URL("/dashboard", request.url));
+    }
     const respuesta = NextResponse.next();
     respuesta.headers.set("X-Robots-Tag", "noindex, nofollow");
     return respuesta;
