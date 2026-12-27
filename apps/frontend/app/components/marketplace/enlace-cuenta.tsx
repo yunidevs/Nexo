@@ -42,11 +42,14 @@ export function EnlaceCuenta() {
             Mi cuenta
         </Link>
     ) : (
+        /* En móvil el acceso a la cuenta ya existe en la barra inferior
+           ("Cuenta") y en el menú hamburguesa: mostrar además este icono
+           desborda el encabezado en pantallas angostas. */
         <Link
             href="/marketplace/ingresar"
             title="Ingresar: cliente o empresa"
             aria-label="Ingresar: cliente o empresa"
-            className="grid size-9 place-items-center rounded-full text-mp-text-soft transition-colors duration-300 hover:bg-mp-primary/10 hover:text-mp-primary"
+            className="hidden size-9 place-items-center rounded-full text-mp-text-soft transition-colors duration-300 hover:bg-mp-primary/10 hover:text-mp-primary lg:grid"
         >
             <CircleUserRound className="size-5" aria-hidden="true" />
         </Link>

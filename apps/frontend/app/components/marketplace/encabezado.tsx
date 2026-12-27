@@ -72,11 +72,16 @@ export function EncabezadoMarketplace() {
                         aria-label="ProNexoHub Marketplace, inicio"
                     >
                         <MarcaNexo className="size-8 text-mp-primary transition-transform duration-500 group-hover:rotate-[-4deg]" />
-                        <span className="flex items-baseline gap-1.5">
+                        {/* El nombre completo no cabe en pantallas muy
+                            angostas junto a las acciones: por debajo de
+                            400px queda solo el isotipo y el overflow
+                            horizontal (que rompe el zoom y descuadra la
+                            barra inferior fija) desaparece. */}
+                        <span className="hidden items-baseline gap-1.5 min-[400px]:flex">
                             <span className="text-[15px] font-bold tracking-[-0.035em] text-mp-primary">
                                 ProNexoHub
                             </span>
-                            <span className="text-[13px] font-medium tracking-[-0.01em] text-mp-olive">
+                            <span className="hidden text-[13px] font-medium tracking-[-0.01em] text-mp-olive min-[640px]:inline">
                                 Marketplace
                             </span>
                         </span>

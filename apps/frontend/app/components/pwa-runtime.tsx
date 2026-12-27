@@ -204,7 +204,7 @@ export function PwaRuntime() {
                 <aside
                     aria-label="Estado de la aplicación"
                     role="status"
-                    className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-[80] mx-auto flex w-[calc(100%-1.5rem)] max-w-md items-center gap-3 rounded-xl border border-white/10 bg-[#111318] p-3 text-slate-100 shadow-2xl shadow-black/30 sm:inset-x-auto sm:right-5 sm:bottom-[max(1.25rem,env(safe-area-inset-bottom))] sm:w-auto"
+                    className="fixed inset-x-3 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-[80] mx-auto flex w-[calc(100%-1.5rem)] max-w-md items-center gap-3 rounded-xl border border-white/10 bg-[#111318] p-3 text-slate-100 shadow-2xl shadow-black/30 lg:inset-x-auto lg:right-5 lg:bottom-[max(1.25rem,env(safe-area-inset-bottom))] lg:w-auto"
                 >
                     {!conectada ? (
                         <>
