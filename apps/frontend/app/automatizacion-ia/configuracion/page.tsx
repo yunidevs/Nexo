@@ -204,7 +204,7 @@ export default function PaginaConfiguracionIa() {
         <div className="mx-auto w-full max-w-4xl">
             <section className="pt-2">
                 <EncabezadoPagina
-                    kicker="Nexo AI Automation"
+                    kicker="ProNexoHub AI"
                     titulo="Configuración de IA"
                     descripcion="Proveedor de inteligencia artificial, credenciales, límites y consumo."
                 />

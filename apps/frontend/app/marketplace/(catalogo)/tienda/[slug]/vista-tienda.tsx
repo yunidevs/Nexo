@@ -96,7 +96,7 @@ export function VistaTienda({ tienda }: VistaTiendaProps) {
                                 {categorias.map((categoria) => (
                                     <li key={categoria.nombre}>
                                         <Link
-                                            href={`/marketplace/productos${construirConsultaCatalogo({ empresa: tienda.slug, categoria: categoria.nombre })}`}
+                                            href={`/marketplace${construirConsultaCatalogo({ empresa: tienda.slug, categoria: categoria.nombre })}`}
                                             className="inline-flex items-center rounded-full border border-mp-border bg-mp-elevated px-3 py-1.5 text-[11.5px] font-medium text-mp-text-soft transition-colors duration-300 hover:border-mp-primary/40 hover:text-mp-primary"
                                         >
                                             {categoria.nombre}
@@ -111,7 +111,7 @@ export function VistaTienda({ tienda }: VistaTiendaProps) {
 
             <div className={`${contenedor} py-8 sm:py-10`}>
                 {productos.length > 0 ? (
-                    <div className="mp-cuadricula grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4">
+                    <div className="mp-cuadricula grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4">
                         {productos.map((producto) => (
                             <TarjetaProducto
                                 key={producto.id}
@@ -125,7 +125,7 @@ export function VistaTienda({ tienda }: VistaTiendaProps) {
                             Esta tienda todavía no publicó productos
                         </h2>
                         <Link
-                            href="/marketplace/productos"
+                            href="/marketplace"
                             className={`${botonPrimario} mt-5`}
                         >
                             Explorar otros productos

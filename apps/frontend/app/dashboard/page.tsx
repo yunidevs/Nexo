@@ -473,7 +473,7 @@ export default function Dashboard() {
 
   return <div className="mx-auto w-full max-w-[1440px] space-y-5 pb-8">
     <EncabezadoPagina
-      kicker={<span className="inline-flex items-center gap-2"><span className="size-1.5 rounded-full bg-indigo-400" />{perfil?.empresa ?? "Nexo ERP"}</span>}
+      kicker={<span className="inline-flex items-center gap-2"><span className="size-1.5 rounded-full bg-indigo-400" />{perfil?.empresa ?? "ProNexoHub"}</span>}
       titulo={perfil?.nombre ? `Buen día, ${perfil.nombre}` : "Panel general"}
       descripcion="Este es el estado de tu negocio. Revisa los indicadores y detecta qué necesita atención."
       acciones={<>

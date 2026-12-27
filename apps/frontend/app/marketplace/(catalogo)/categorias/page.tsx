@@ -21,7 +21,7 @@ import {
 export const metadata: Metadata = {
     title: "Categorías",
     description:
-        "Explorá el catálogo de Nexo Marketplace por categorías de productos.",
+        "Explorá el catálogo de ProNexoHub Marketplace por categorías de productos.",
 };
 
 export default async function PaginaCategoriasMarketplace() {
@@ -98,7 +98,7 @@ export default async function PaginaCategoriasMarketplace() {
                             return (
                                 <li key={categoria.nombre}>
                                     <Link
-                                        href={`/marketplace/productos${construirConsultaCatalogo({ categoria: categoria.nombre })}`}
+                                        href={`/marketplace${construirConsultaCatalogo({ categoria: categoria.nombre })}`}
                                         className="group flex h-full flex-col overflow-hidden rounded-[16px] border border-mp-border bg-mp-elevated transition-all duration-300 ease-out hover:-translate-y-1 hover:border-mp-primary/25 hover:shadow-[0_24px_46px_-30px_rgba(37,56,42,0.7)]"
                                     >
                                         <div className="relative aspect-[16/11] overflow-hidden bg-mp-warm">

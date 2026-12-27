@@ -114,7 +114,7 @@ export default function PaginaRegistros() {
         <div className="mx-auto w-full max-w-6xl">
             <section className="pt-2">
                 <EncabezadoPagina
-                    kicker="Nexo AI Automation"
+                    kicker="ProNexoHub AI"
                     titulo="Registros y actividad"
                     descripcion="Auditoría de herramientas ejecutadas, transferencias a operadores y oportunidades comerciales."
                 />

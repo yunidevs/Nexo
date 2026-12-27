@@ -126,7 +126,7 @@ export function PwaRuntime() {
                 })
                 .catch((error: unknown) => {
                     console.error(
-                        "No se pudo activar el modo de aplicación de Nexo.",
+                        "No se pudo activar el modo de aplicación de ProNexoHub.",
                         error,
                     );
                     setErrorPwa("registration");
@@ -175,7 +175,7 @@ export function PwaRuntime() {
                 setDescartado(true);
             }
         } catch (error: unknown) {
-            console.error("No se pudo abrir el instalador de Nexo.", error);
+            console.error("No se pudo abrir el instalador de ProNexoHub.", error);
             setInstalacionAndroid(null);
             setErrorPwa("installation");
         }
@@ -192,7 +192,7 @@ export function PwaRuntime() {
         !descartado &&
         (Boolean(instalacionAndroid) || iosSafari);
     const mensajeError = {
-        https: "Para activar la aplicación, abre Nexo mediante una conexión segura (HTTPS).",
+        https: "Para activar la aplicación, abre ProNexoHub mediante una conexión segura (HTTPS).",
         unsupported: "Este navegador no permite activar la aplicación instalable.",
         registration: "No se pudo activar el acceso rápido de la aplicación.",
         installation: "No se pudo abrir el instalador. Inténtalo de nuevo más tarde.",
@@ -213,7 +213,7 @@ export function PwaRuntime() {
                                 className="size-5 shrink-0 text-amber-300"
                             />
                             <p className="min-w-0 flex-1 text-xs leading-5 text-slate-300">
-                                Sin conexión. Nexo necesita internet para consultar
+                                Sin conexión. ProNexoHub necesita internet para consultar
                                 datos y guardar cambios.
                             </p>
                         </>
@@ -233,7 +233,7 @@ export function PwaRuntime() {
                                 <Download aria-hidden="true" className="size-4" />
                             </span>
                             <p className="min-w-0 flex-1 text-xs leading-5 text-slate-300">
-                                Accede a Nexo desde la pantalla de inicio.
+                                Accede a ProNexoHub desde la pantalla de inicio.
                             </p>
                             {instalacionAndroid ? (
                                 <button
@@ -285,7 +285,7 @@ export function PwaRuntime() {
                                 id="pwa-ios-title"
                                 className="text-base font-semibold"
                             >
-                                Añade Nexo a tu inicio
+                                Añade ProNexoHub a tu inicio
                             </h2>
                             <p className="mt-2 text-sm leading-6 text-slate-400">
                                 En Safari, toca Compartir y elige “Añadir a

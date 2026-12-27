@@ -39,7 +39,7 @@ export async function apiRequest<T extends object>(
         });
     } catch {
         throw new Error(
-            "No se pudo conectar con NexoERP. Comprueba que la API esté iniciada.",
+            "No se pudo conectar con ProNexoHub. Comprueba que la API esté iniciada.",
         );
     }
 

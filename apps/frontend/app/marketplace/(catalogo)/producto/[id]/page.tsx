@@ -103,7 +103,7 @@ export default async function PaginaProductoMarketplace({ params }: Params) {
                         "@type": "ListItem",
                         position: 2,
                         name: "Productos",
-                        item: `${SITIO}/marketplace/productos`,
+                        item: `${SITIO}/marketplace`,
                     },
                     {
                         "@type": "ListItem",

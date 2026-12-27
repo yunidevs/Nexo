@@ -19,7 +19,6 @@ import {
     botonPrimario,
     contenedor,
     eyebrow,
-    miga,
     tituloSeccion,
 } from "@/app/components/marketplace/estilos";
 import {
@@ -71,7 +70,7 @@ export function CatalogoCliente({ datos }: { datos: DatosCatalogoCliente }) {
 
     function navegar(consultaNueva: ConsultaCatalogo) {
         router.push(
-            `/marketplace/productos${construirConsultaCatalogo(consultaNueva)}`,
+            `/marketplace${construirConsultaCatalogo(consultaNueva)}`,
         );
     }
 
@@ -156,34 +155,14 @@ export function CatalogoCliente({ datos }: { datos: DatosCatalogoCliente }) {
     return (
         <main>
             <div className="border-b border-mp-border/80 bg-mp-surface/60">
-                <div className={`${contenedor} py-6 sm:py-2`}>
-                    <nav
-                        aria-label="Ruta de navegación"
-                        className="flex items-center justify-between gap-1.5 w-full"
-                    >
-                        <div className="flex items-center">
-                            <Link href="/marketplace" className={miga}>
-                                Inicio
-                            </Link>
-                            <span
-                                aria-hidden="true"
-                                className="text-mp-text-faint"
-                            >
-                                /
-                            </span>
-                            <span className="text-[11.5px] font-medium text-mp-primary">
-                                Productos
-                            </span>
-                        </div>
-
-                        <div className="mt-4 w-xl">
-                            <Buscador
-                                ref={buscadorRef}
-                                valorInicial={consulta.q ?? ""}
-                                onBuscar={buscar}
-                            />
-                        </div>
-                    </nav>
+                <div className={`${contenedor} py-6 sm:py-8`}>
+                    <div className="max-w-xl">
+                        <Buscador
+                            ref={buscadorRef}
+                            valorInicial={consulta.q ?? ""}
+                            onBuscar={buscar}
+                        />
+                    </div>
 
                     <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
                         <div>
@@ -274,7 +253,7 @@ export function CatalogoCliente({ datos }: { datos: DatosCatalogoCliente }) {
                         >
                             <p>{error}</p>
                             <Link
-                                href="/marketplace/productos"
+                                href="/marketplace"
                                 className="mt-1 inline-block font-semibold underline"
                             >
                                 Reintentar sin filtros
@@ -282,7 +261,7 @@ export function CatalogoCliente({ datos }: { datos: DatosCatalogoCliente }) {
                         </div>
                     ) : hayResultados && resultado ? (
                         <>
-                            <div className="mp-cuadricula mt-4 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4 xl:grid-cols-5">
+                            <div className="mp-cuadricula mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
                                 {resultado.productos.map((producto, indice) => (
                                     <TarjetaProducto
                                         key={producto.id}
@@ -343,7 +322,7 @@ export function CatalogoCliente({ datos }: { datos: DatosCatalogoCliente }) {
                                 activos.
                             </p>
                             <Link
-                                href="/marketplace/productos"
+                                href="/marketplace"
                                 className={`${botonPrimario} mt-5`}
                             >
                                 Limpiar filtros

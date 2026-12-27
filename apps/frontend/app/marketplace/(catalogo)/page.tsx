@@ -1,119 +1,109 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { apiRequest } from "@/app/lib/api";
 import {
     construirConsultaCatalogo,
+    consultaCatalogoDesdeParametros,
     esCategoriasPublicas,
+    esListaTiendas,
     esObjeto,
     esRespuestaCatalogo,
-    esTiendaMarketplace,
     type CategoriaPublica,
-    type ProductoCatalogo,
-    type TiendaMarketplace,
+    type ResultadoCatalogo,
 } from "@/app/lib/marketplace";
 import {
-    VistaInicioMarketplace,
-    type DatosInicioMarketplace,
-} from "./vista-inicio";
+    CatalogoCliente,
+    type DatosCatalogoCliente,
+} from "./productos/catalogo-cliente";
 
 export const metadata: Metadata = {
-    title: "Nexo Marketplace",
+    title: "Catálogo",
     description:
-        "Descubrí productos de diferentes empresas en un solo lugar. Comprá de forma segura en Nexo Marketplace.",
+        "Explorá el catálogo completo de ProNexoHub Marketplace: productos de todas las tiendas con filtros por categoría, precio y disponibilidad.",
     alternates: { canonical: "/marketplace" },
 };
 
-const CANTIDAD_PRODUCTOS = 8;
-const CANTIDAD_NOVEDADES = 4;
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
-function esListaTiendas(
-    valor: unknown,
-): valor is { tiendas: TiendaMarketplace[] } {
-    return (
-        esObjeto(valor) &&
-        Array.isArray(valor.tiendas) &&
-        valor.tiendas.every(esTiendaMarketplace)
-    );
+function parametrosDesdeSearchParams(
+    searchParams: Record<string, string | string[] | undefined>,
+): URLSearchParams {
+    const parametros = new URLSearchParams();
+    for (const [clave, valor] of Object.entries(searchParams)) {
+        const texto = Array.isArray(valor) ? valor[0] : valor;
+        if (texto) parametros.set(clave, texto);
+    }
+    return parametros;
 }
 
-function esCategorias(
-    valor: unknown,
-): valor is { categorias: CategoriaPublica[] } {
-    return (
-        esObjeto(valor) && esCategoriasPublicas(valor.categorias)
-    );
-}
+async function cargarCatalogo(
+    consulta: ReturnType<typeof consultaCatalogoDesdeParametros>,
+): Promise<DatosCatalogoCliente> {
+    const [resultadoCatalogo, resultadoCategorias, resultadoTiendas] =
+        await Promise.allSettled([
+            apiRequest(
+                `/marketplace/catalogo${construirConsultaCatalogo(consulta)}`,
+            ),
+            apiRequest("/marketplace/catalogo/categorias"),
+            apiRequest("/marketplace/tiendas"),
+        ]);
 
-async function cargarInicio(): Promise<DatosInicioMarketplace> {
-    const [
-        resultadoPopulares,
-        resultadoNovedades,
-        resultadoTiendas,
-        resultadoCategorias,
-    ] = await Promise.allSettled([
-        apiRequest(
-            `/marketplace/catalogo${construirConsultaCatalogo({
-                orden: "populares",
-                porPagina: CANTIDAD_PRODUCTOS,
-            })}`,
-        ),
-        apiRequest(
-            `/marketplace/catalogo${construirConsultaCatalogo({
-                orden: "recientes",
-                porPagina: CANTIDAD_PRODUCTOS,
-            })}`,
-        ),
-        apiRequest("/marketplace/tiendas"),
-        apiRequest("/marketplace/catalogo/categorias"),
-    ]);
-
-    let populares: ProductoCatalogo[] = [];
-    let totalProductos: number | null = null;
+    let resultado: ResultadoCatalogo | null = null;
     let error = "";
-
-    if (resultadoPopulares.status === "fulfilled") {
-        const datos = resultadoPopulares.value;
+    if (resultadoCatalogo.status === "fulfilled") {
+        const datos = resultadoCatalogo.value;
         if (esRespuestaCatalogo(datos)) {
-            populares = datos.catalogo.productos;
-            totalProductos = datos.catalogo.total;
+            resultado = datos.catalogo;
+        } else {
+            error = "La API devolvió el catálogo con un formato no válido.";
         }
     } else {
-        const motivo = resultadoPopulares.reason;
+        const motivo = resultadoCatalogo.reason;
         error =
             motivo instanceof Error
                 ? motivo.message
-                : "No se pudo cargar el marketplace.";
-    }
-
-    let novedades: ProductoCatalogo[] = [];
-    if (resultadoNovedades.status === "fulfilled") {
-        const datos = resultadoNovedades.value;
-        if (esRespuestaCatalogo(datos)) {
-            novedades = datos.catalogo.productos.slice(0, CANTIDAD_NOVEDADES);
-        }
-    }
-
-    let tiendas: TiendaMarketplace[] = [];
-    if (resultadoTiendas.status === "fulfilled") {
-        const datos = resultadoTiendas.value;
-        if (esListaTiendas(datos)) {
-            tiendas = datos.tiendas.filter(
-                (tienda) => tienda.productos.length > 0,
-            );
-        }
+                : "No se pudo cargar el catálogo.";
     }
 
     let categorias: CategoriaPublica[] = [];
     if (resultadoCategorias.status === "fulfilled") {
         const datos = resultadoCategorias.value;
-        if (esCategorias(datos)) {
+        if (esObjeto(datos) && esCategoriasPublicas(datos.categorias)) {
             categorias = datos.categorias;
         }
     }
 
-    return { populares, novedades, totalProductos, tiendas, categorias, error };
+    let nombresEmpresas: Record<string, string> = {};
+    if (resultadoTiendas.status === "fulfilled") {
+        const datos = resultadoTiendas.value;
+        if (esListaTiendas(datos)) {
+            nombresEmpresas = Object.fromEntries(
+                datos.tiendas.map((tienda) => [tienda.slug, tienda.nombre]),
+            );
+        }
+    }
+
+    return { resultado, categorias, nombresEmpresas, error };
 }
 
-export default async function PaginaInicioMarketplace() {
-    const datos = await cargarInicio();
-    return <VistaInicioMarketplace datos={datos} />;
+export default async function PaginaMarketplace({
+    searchParams,
+}: {
+    searchParams: SearchParams;
+}) {
+    const parametros = parametrosDesdeSearchParams(await searchParams);
+    const consulta = consultaCatalogoDesdeParametros(parametros);
+    const datos = await cargarCatalogo(consulta);
+
+    return (
+        <Suspense
+            fallback={
+                <p className="py-20 text-center text-[13px] text-mp-text-soft">
+                    Cargando el catálogo...
+                </p>
+            }
+        >
+            <CatalogoCliente datos={datos} />
+        </Suspense>
+    );
 }

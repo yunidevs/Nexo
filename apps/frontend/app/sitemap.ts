@@ -10,11 +10,6 @@ const SITIO = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 const RUTAS_ESTATICAS: MetadataRoute.Sitemap = [
     { url: `${SITIO}/marketplace`, changeFrequency: "daily", priority: 1 },
     {
-        url: `${SITIO}/marketplace/productos`,
-        changeFrequency: "daily",
-        priority: 0.9,
-    },
-    {
         url: `${SITIO}/marketplace/categorias`,
         changeFrequency: "weekly",
         priority: 0.7,

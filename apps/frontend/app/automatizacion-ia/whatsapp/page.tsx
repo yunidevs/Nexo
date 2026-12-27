@@ -244,7 +244,7 @@ export default function PaginaWhatsapp() {
         <div className="mx-auto w-full max-w-4xl">
             <section className="pt-2">
                 <EncabezadoPagina
-                    kicker="Nexo AI Automation"
+                    kicker="ProNexoHub AI"
                     titulo="WhatsApp para pedidos"
                     descripcion="Notificaciones automáticas por WhatsApp vía Twilio: confirmación de pago, preparación, envío, entrega y cancelación. No requiere Meta for Developers."
                 />

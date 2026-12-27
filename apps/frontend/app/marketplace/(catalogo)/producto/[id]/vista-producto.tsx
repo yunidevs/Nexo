@@ -87,7 +87,7 @@ export function VistaProducto({ producto, relacionados }: VistaProductoProps) {
                     <span aria-hidden="true" className="text-mp-text-faint">
                         /
                     </span>
-                    <Link href="/marketplace/productos" className={miga}>
+                    <Link href="/marketplace" className={miga}>
                         Productos
                     </Link>
                     <span aria-hidden="true" className="text-mp-text-faint">
@@ -183,7 +183,7 @@ export function VistaProducto({ producto, relacionados }: VistaProductoProps) {
                                 </dt>
                                 <dd>
                                     <Link
-                                        href={`/marketplace/productos${construirConsultaCatalogo({ categoria: producto.categoria })}`}
+                                        href={`/marketplace${construirConsultaCatalogo({ categoria: producto.categoria })}`}
                                         className="font-medium text-mp-primary transition-colors duration-300 hover:text-mp-olive-ink"
                                     >
                                         {producto.categoria}
@@ -259,7 +259,7 @@ export function VistaProducto({ producto, relacionados }: VistaProductoProps) {
                     </div>
 
                     <Link
-                        href="/marketplace/productos"
+                        href="/marketplace"
                         className={`${botonSecundario} mt-3`}
                     >
                         Seguir explorando el catálogo
@@ -292,7 +292,7 @@ export function VistaProducto({ producto, relacionados }: VistaProductoProps) {
                         >
                             También te puede interesar
                         </h2>
-                        <div className="mp-cuadricula mt-7 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4">
+                        <div className="mp-cuadricula mt-7 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4">
                             {relacionados.map((relacionado) => (
                                 <TarjetaProducto
                                     key={relacionado.id}

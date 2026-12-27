@@ -249,7 +249,7 @@ export default function PaginaAutomatizaciones() {
         <div className="mx-auto w-full max-w-5xl">
             <section className="pt-2">
                 <EncabezadoPagina
-                    kicker="Nexo AI Automation"
+                    kicker="ProNexoHub AI"
                     titulo="Automatizaciones"
                     descripcion="Reglas que reaccionan a eventos del ERP: notificaciones, oportunidades y derivaciones."
                     acciones={

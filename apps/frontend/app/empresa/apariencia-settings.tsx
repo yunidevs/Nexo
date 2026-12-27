@@ -49,7 +49,7 @@ export function AparienciaSettings() {
                         Apariencia
                     </h2>
                     <p className="mt-1 text-sm leading-6 text-slate-400">
-                        Elige si prefieres usar Nexo ERP en modo claro u
+                        Elige si prefieres usar ProNexoHub en modo claro u
                         oscuro. La preferencia se guarda en este navegador y
                         solo afecta al ERP: la portada y el marketplace
                         mantienen su propia identidad visual.

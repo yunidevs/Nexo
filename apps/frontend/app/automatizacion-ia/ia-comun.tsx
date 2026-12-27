@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import { apiRequest } from "@/app/lib/api";
 
 /**
- * Utilidades compartidas de la sección Nexo AI Automation: tipos de la
+ * Utilidades compartidas de la sección ProNexoHub AI: tipos de la
  * API, llamadas tipadas y componentes visuales reutilizables.
  */
 
@@ -166,7 +166,7 @@ export function NavegacionIa() {
     return (
         <nav
             className="flex gap-1 overflow-x-auto border-b border-white/[0.08] pb-px"
-            aria-label="Secciones de Nexo AI Automation"
+            aria-label="Secciones de ProNexoHub AI"
         >
             {NAVEGACION_IA.map((item) => {
                 const activo =

@@ -3,8 +3,8 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
     return {
         id: "/",
-        name: "Nexo ERP",
-        short_name: "Nexo",
+        name: "ProNexoHub",
+        short_name: "ProNexoHub",
         description:
             "Gestiona clientes, inventario, ventas y operaciones de tu empresa.",
         lang: "es-UY",

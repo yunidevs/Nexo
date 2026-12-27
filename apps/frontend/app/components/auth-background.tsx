@@ -59,7 +59,7 @@ export default function AuthBackground({
 
                         <div>
                             <span className="block text-sm font-semibold tracking-tight text-foreground">
-                                Nexo
+                                ProNexoHub
                             </span>
 
                             <span className="hidden text-[10px] uppercase tracking-[0.18em] text-zinc-500 sm:block">

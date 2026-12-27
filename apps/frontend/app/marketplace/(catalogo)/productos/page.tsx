@@ -1,109 +1,21 @@
-import type { Metadata } from "next";
-import { Suspense } from "react";
-import { apiRequest } from "@/app/lib/api";
-import {
-    construirConsultaCatalogo,
-    consultaCatalogoDesdeParametros,
-    esCategoriasPublicas,
-    esListaTiendas,
-    esObjeto,
-    esRespuestaCatalogo,
-    type CategoriaPublica,
-    type ResultadoCatalogo,
-} from "@/app/lib/marketplace";
-import {
-    CatalogoCliente,
-    type DatosCatalogoCliente,
-} from "./catalogo-cliente";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = {
-    title: "Productos",
-    description:
-        "Explorá el catálogo completo de Nexo Marketplace: productos de todas las tiendas con filtros por categoría, precio y disponibilidad.",
-    alternates: { canonical: "/marketplace/productos" },
-};
-
-type SearchParams = Promise<Record<string, string | string[] | undefined>>;
-
-function parametrosDesdeSearchParams(
-    searchParams: Record<string, string | string[] | undefined>,
-): URLSearchParams {
-    const parametros = new URLSearchParams();
-    for (const [clave, valor] of Object.entries(searchParams)) {
-        const texto = Array.isArray(valor) ? valor[0] : valor;
-        if (texto) parametros.set(clave, texto);
-    }
-    return parametros;
-}
-
-async function cargarCatalogo(
-    consulta: ReturnType<typeof consultaCatalogoDesdeParametros>,
-): Promise<DatosCatalogoCliente> {
-    const [resultadoCatalogo, resultadoCategorias, resultadoTiendas] =
-        await Promise.allSettled([
-            apiRequest(
-                `/marketplace/catalogo${construirConsultaCatalogo(consulta)}`,
-            ),
-            apiRequest("/marketplace/catalogo/categorias"),
-            apiRequest("/marketplace/tiendas"),
-        ]);
-
-    let resultado: ResultadoCatalogo | null = null;
-    let error = "";
-    if (resultadoCatalogo.status === "fulfilled") {
-        const datos = resultadoCatalogo.value;
-        if (esRespuestaCatalogo(datos)) {
-            resultado = datos.catalogo;
-        } else {
-            error = "La API devolvió el catálogo con un formato no válido.";
-        }
-    } else {
-        const motivo = resultadoCatalogo.reason;
-        error =
-            motivo instanceof Error
-                ? motivo.message
-                : "No se pudo cargar el catálogo.";
-    }
-
-    let categorias: CategoriaPublica[] = [];
-    if (resultadoCategorias.status === "fulfilled") {
-        const datos = resultadoCategorias.value;
-        if (esObjeto(datos) && esCategoriasPublicas(datos.categorias)) {
-            categorias = datos.categorias;
-        }
-    }
-
-    let nombresEmpresas: Record<string, string> = {};
-    if (resultadoTiendas.status === "fulfilled") {
-        const datos = resultadoTiendas.value;
-        if (esListaTiendas(datos)) {
-            nombresEmpresas = Object.fromEntries(
-                datos.tiendas.map((tienda) => [tienda.slug, tienda.nombre]),
-            );
-        }
-    }
-
-    return { resultado, categorias, nombresEmpresas, error };
-}
-
-export default async function PaginaProductosMarketplace({
+/**
+ * La portada del marketplace ES el catálogo. Esta ruta se conserva como
+ * alias para no romper enlaces externos o internos antiguos: redirige a
+ * `/marketplace` conservando los parámetros de búsqueda y filtros.
+ */
+export default async function PaginaProductosLegacy({
     searchParams,
 }: {
-    searchParams: SearchParams;
+    searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-    const parametros = parametrosDesdeSearchParams(await searchParams);
-    const consulta = consultaCatalogoDesdeParametros(parametros);
-    const datos = await cargarCatalogo(consulta);
-
-    return (
-        <Suspense
-            fallback={
-                <p className="py-20 text-center text-[13px] text-mp-text-soft">
-                    Cargando el catálogo...
-                </p>
-            }
-        >
-            <CatalogoCliente datos={datos} />
-        </Suspense>
-    );
+    const parametros = await searchParams;
+    const consulta = new URLSearchParams();
+    for (const [clave, valor] of Object.entries(parametros)) {
+        const texto = Array.isArray(valor) ? valor[0] : valor;
+        if (texto) consulta.set(clave, texto);
+    }
+    const sufijo = consulta.size > 0 ? `?${consulta.toString()}` : "";
+    redirect(`/marketplace${sufijo}`);
 }

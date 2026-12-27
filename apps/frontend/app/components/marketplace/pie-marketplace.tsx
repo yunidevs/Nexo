@@ -16,14 +16,14 @@ const columnas: ColumnaPie[] = [
     {
         titulo: "Comprar",
         enlaces: [
-            { href: "/marketplace/productos", etiqueta: "Todos los productos" },
+            { href: "/marketplace", etiqueta: "Todos los productos" },
             { href: "/marketplace/categorias", etiqueta: "Categorías" },
             {
-                href: "/marketplace/productos?orden=recientes",
+                href: "/marketplace?orden=recientes",
                 etiqueta: "Novedades",
             },
             {
-                href: "/marketplace/productos?disponible=true",
+                href: "/marketplace?disponible=true",
                 etiqueta: "Disponibles ahora",
             },
         ],
@@ -59,12 +59,12 @@ export function PieMarketplace() {
                         <Link
                             href="/marketplace"
                             className="group flex items-center gap-2.5"
-                            aria-label="Nexo Marketplace, inicio"
+                            aria-label="ProNexoHub Marketplace, inicio"
                         >
                             <MarcaNexo className="size-8 text-mp-on-accent transition-transform duration-500 group-hover:rotate-[-4deg]" />
                             <span className="flex items-baseline gap-1.5">
                                 <span className="text-[15px] font-bold tracking-[-0.035em] text-mp-on-accent">
-                                    NEXO
+                                    ProNexoHub
                                 </span>
                                 <span className="text-[13px] font-medium tracking-[-0.01em] text-mp-accent">
                                     Marketplace
@@ -113,7 +113,7 @@ export function PieMarketplace() {
                 </div>
 
                 <div className="mt-12 flex flex-col gap-2 border-t border-mp-on-accent/15 pt-6 text-[11.5px] text-mp-on-accent/55 sm:flex-row sm:items-center sm:justify-between">
-                    <p>© {new Date().getFullYear()} Nexo Marketplace</p>
+                    <p>© {new Date().getFullYear()} ProNexoHub Marketplace</p>
                     <p>
                         El estado de cada pedido se consulta desde el enlace de
                         confirmación de la compra.

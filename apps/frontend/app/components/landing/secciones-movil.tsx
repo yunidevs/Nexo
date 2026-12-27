@@ -213,7 +213,7 @@ export function SeccionesMoviles() {
                         {categorias.map((categoria) => (
                             <Link
                                 key={categoria.nombre}
-                                href={`/marketplace/productos?categoria=${encodeURIComponent(categoria.nombre)}`}
+                                href={`/marketplace?categoria=${encodeURIComponent(categoria.nombre)}`}
                                 className="flex shrink-0 snap-start items-center gap-2 rounded-full border border-[#25382A]/15 bg-[#FBFAF6] py-2.5 pl-3.5 pr-4 text-[12.5px] font-medium text-[#252723] transition-colors hover:border-[#25382A]/40 hover:bg-[#25382A]/5"
                             >
                                 {categoria.nombre}
@@ -243,7 +243,7 @@ export function SeccionesMoviles() {
                             </h2>
                         </div>
                         <Link
-                            href="/marketplace/productos?orden=populares"
+                            href="/marketplace?orden=populares"
                             className="inline-flex shrink-0 items-center gap-1 text-[12px] font-semibold text-[#25382A]"
                         >
                             Ver más
@@ -278,7 +278,7 @@ export function SeccionesMoviles() {
                             </h2>
                         </div>
                         <Link
-                            href="/marketplace/productos?orden=recientes"
+                            href="/marketplace?orden=recientes"
                             className="inline-flex shrink-0 items-center gap-1 text-[12px] font-semibold text-[#25382A]"
                         >
                             Ver más
@@ -401,10 +401,10 @@ export function SeccionesMoviles() {
                 </h2>
                 <p className="mx-auto mt-2 max-w-[34ch] text-[12.5px] leading-[1.6] text-[#25382A]/70">
                     Miles de productos publicados por proveedores del ecosistema
-                    Nexo.
+                    ProNexoHub.
                 </p>
                 <Link
-                    href="/marketplace/productos"
+                    href="/marketplace"
                     className="mt-5 inline-flex items-center gap-2 rounded-[10px] bg-[#25382A] px-6 py-3.5 text-[13.5px] font-semibold text-[#F4F1E8] transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#314A37]"
                 >
                     Explorar productos

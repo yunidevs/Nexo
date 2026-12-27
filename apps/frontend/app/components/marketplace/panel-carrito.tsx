@@ -72,7 +72,7 @@ export function PanelCarrito({ abierto, onCerrar }: PanelCarritoProps) {
                                 Explorá el catálogo y agregá productos.
                             </p>
                             <Link
-                                href="/marketplace/productos"
+                                href="/marketplace"
                                 onClick={onCerrar}
                                 className="mt-5 inline-flex h-10 items-center rounded-[10px] bg-mp-primary px-4 text-[13px] font-semibold text-mp-on-accent transition-all duration-300 hover:-translate-y-0.5 hover:bg-mp-primary-hover"
                             >

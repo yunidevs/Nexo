@@ -111,7 +111,7 @@ function aTarjetaMuestra(
         empresa: entrada.empresa,
         precio: formatearImporte(entrada.precio),
         imagen: entrada.imagen,
-        href: "/marketplace/productos",
+        href: "/marketplace",
         esMuestra: true,
     };
 }
@@ -237,7 +237,7 @@ export function ProductosMarketplace() {
             <p className="text-[10.5px] leading-4 text-[#7E8177]">
                 {esMuestra
                     ? "Selección de muestra del catálogo. Las publicaciones reales están en el marketplace."
-                    : "Publicaciones reales del catálogo público de Nexo Marketplace."}
+                    : "Publicaciones reales del catálogo público de ProNexoHub Marketplace."}
                 {total !== null && !esMuestra && (
                     <>
                         {" "}

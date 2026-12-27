@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 
-export const alt = "Nexo ERP — Ecosistema empresarial y comercial";
+export const alt = "ProNexoHub — Ecosistema empresarial y comercial";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -42,7 +42,7 @@ export default function OpengraphImage() {
                             fontWeight: 700,
                         }}
                     >
-                        N.
+                        PH
                     </div>
                     <div
                         style={{
@@ -52,7 +52,7 @@ export default function OpengraphImage() {
                             color: "#25382A",
                         }}
                     >
-                        NEXOERP
+                        PRONEXOHUB
                     </div>
                 </div>
 
@@ -96,7 +96,7 @@ export default function OpengraphImage() {
                         }}
                     />
                     <div style={{ fontSize: 26, color: "#55584F" }}>
-                        nexoerp — ecosistema empresarial y comercial
+                        pronexohub — ecosistema empresarial y comercial
                     </div>
                 </div>
             </div>

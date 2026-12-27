@@ -37,11 +37,11 @@ export async function generateMetadata({
     const total = tienda.productos.length;
     return {
         title: tienda.nombre,
-        description: `${total} ${total === 1 ? "producto publicado" : "productos publicados"} en ${tienda.nombre}. Comprá en Nexo Marketplace.`,
+        description: `${total} ${total === 1 ? "producto publicado" : "productos publicados"} en ${tienda.nombre}. Comprá en ProNexoHub Marketplace.`,
         alternates: { canonical: `/marketplace/tienda/${tienda.slug}` },
         openGraph: {
             title: tienda.nombre,
-            description: `Comprá productos de ${tienda.nombre} en Nexo Marketplace.`,
+            description: `Comprá productos de ${tienda.nombre} en ProNexoHub Marketplace.`,
             type: "website",
         },
     };

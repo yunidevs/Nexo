@@ -17,7 +17,7 @@ test.describe("páginas públicas", () => {
         page,
     }) => {
         await page.goto("/marketplace");
-        await expect(page).toHaveTitle(/Nexo Marketplace/);
+        await expect(page).toHaveTitle(/ProNexoHub Marketplace/);
         // La página no debe quedar en blanco ni mostrar error fatal.
         await expect(page.locator("body")).not.toBeEmpty();
     });
@@ -42,8 +42,8 @@ test.describe("aplicación instalable", () => {
 
         const manifest = await respuesta.json();
         expect(manifest).toMatchObject({
-            name: "Nexo ERP",
-            short_name: "Nexo",
+            name: "ProNexoHub",
+            short_name: "ProNexoHub",
             display: "standalone",
             start_url: "/dashboard",
             scope: "/",

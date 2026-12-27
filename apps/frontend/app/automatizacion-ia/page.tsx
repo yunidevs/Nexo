@@ -110,7 +110,7 @@ export default function PaginaAutomatizacionIa() {
         <div className="mx-auto w-full max-w-6xl">
             <section className="pt-2">
                 <EncabezadoPagina
-                    kicker="Nexo AI Automation"
+                    kicker="ProNexoHub AI"
                     titulo="Automatización inteligente"
                     descripcion="Asistente comercial por WhatsApp, pedidos automáticos y reglas de seguimiento."
                 />

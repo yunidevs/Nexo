@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { PackageSearch } from "lucide-react";
+import { NavMovil } from "@/app/components/landing/nav-movil";
 
 export default function SeguimientoPedidoPage() {
     const router = useRouter();
@@ -25,7 +26,8 @@ export default function SeguimientoPedidoPage() {
     }
 
     return (
-        <main className="flex min-h-screen items-center justify-center bg-mp-bg px-5 text-mp-text">
+        <>
+        <main className="flex min-h-screen items-center justify-center bg-mp-bg px-5 pb-[calc(3.5rem+env(safe-area-inset-bottom))] pt-10 text-mp-text lg:pb-10">
             <div className="w-full max-w-md">
                 <div className="rounded-2xl border border-mp-border bg-mp-elevated p-8 shadow-sm">
                     <PackageSearch className="size-10 text-mp-primary" aria-hidden="true" />
@@ -94,5 +96,7 @@ export default function SeguimientoPedidoPage() {
                 </p>
             </div>
         </main>
+        <NavMovil />
+        </>
     );
 }

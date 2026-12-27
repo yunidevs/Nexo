@@ -194,7 +194,7 @@ export default function PaginaAsistente() {
         <div className="mx-auto w-full max-w-4xl">
             <section className="pt-2">
                 <EncabezadoPagina
-                    kicker="Nexo AI Automation"
+                    kicker="ProNexoHub AI"
                     titulo="Configuración del asistente"
                     descripcion="Personalidad, horarios, capacidades y reglas de conversación del asistente de WhatsApp."
                 />

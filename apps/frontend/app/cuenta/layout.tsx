@@ -3,6 +3,7 @@ import { EncabezadoMarketplace } from "@/app/components/marketplace/encabezado";
 import { PieMarketplace } from "@/app/components/marketplace/pie-marketplace";
 import { ProveedorCarrito } from "@/app/components/marketplace/carrito";
 import { RenovadorSesionCliente } from "@/app/cuenta/renovador-sesion";
+import { NavMovil } from "@/app/components/landing/nav-movil";
 
 export const metadata: Metadata = {
     title: "Mi cuenta",
@@ -15,7 +16,7 @@ export default function CuentaLayout({
     children: React.ReactNode;
 }) {
     return (
-        <div className="mp-root flex min-h-screen flex-col bg-mp-bg text-mp-text">
+        <div className="mp-root flex min-h-screen flex-col bg-mp-bg pb-[calc(3.5rem+env(safe-area-inset-bottom))] text-mp-text lg:pb-0">
             <a
                 href="#contenido-cuenta"
                 className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-mp-primary focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-mp-on-accent"
@@ -34,6 +35,7 @@ export default function CuentaLayout({
                 </div>
                 <PieMarketplace />
             </ProveedorCarrito>
+            <NavMovil />
         </div>
     );
 }

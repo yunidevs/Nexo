@@ -24,16 +24,16 @@ export const metadata: Metadata = {
     process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
   ),
   title: {
-    default: "Nexo ERP",
-    template: "%s | Nexo ERP",
+    default: "ProNexoHub",
+    template: "%s | ProNexoHub",
   },
   description:
-    "Gestiona clientes, productos, inventario, ventas y operaciones de tu empresa desde Nexo ERP.",
-  applicationName: "Nexo ERP",
+    "Gestiona clientes, productos, inventario, ventas y operaciones de tu empresa desde ProNexoHub.",
+  applicationName: "ProNexoHub",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black",
-    title: "Nexo ERP",
+    title: "ProNexoHub",
   },
   formatDetection: {
     telephone: false,
@@ -55,7 +55,7 @@ export const metadata: Metadata = {
     canonical: "/",
   },
   openGraph: {
-    siteName: "Nexo ERP",
+    siteName: "ProNexoHub",
     type: "website",
     locale: "es_UY",
   },

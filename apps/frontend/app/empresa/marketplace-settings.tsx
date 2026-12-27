@@ -417,7 +417,7 @@ export function MarketplaceSettings({
                                 className="h-11 rounded-lg border border-white/10 bg-background px-3 text-sm text-foreground outline-none focus:border-indigo-400/70 disabled:opacity-60"
                             />
                             <span className="text-xs text-slate-500">
-                                nexoerp.com/marketplace · utiliza una dirección
+                                pronexohub.com/marketplace · utiliza una dirección
                                 corta, sin espacios.
                             </span>
                         </label>

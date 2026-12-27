@@ -172,7 +172,7 @@ export default function PaginaConversaciones() {
         <div className="mx-auto w-full max-w-6xl">
             <section className="pt-2">
                 <EncabezadoPagina
-                    kicker="Nexo AI Automation"
+                    kicker="ProNexoHub AI"
                     titulo="Conversaciones"
                     descripcion="Historial de chats con clientes, toma de control por operadores y respuestas manuales."
                 />

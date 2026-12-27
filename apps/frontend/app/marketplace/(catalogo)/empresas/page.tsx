@@ -16,7 +16,7 @@ import {
 export const metadata: Metadata = {
     title: "Empresas",
     description:
-        "Conocé las empresas que venden sus productos en Nexo Marketplace.",
+        "Conocé las empresas que venden sus productos en ProNexoHub Marketplace.",
 };
 
 export default async function PaginaEmpresasMarketplace() {

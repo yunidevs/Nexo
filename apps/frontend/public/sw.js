@@ -58,7 +58,7 @@ self.addEventListener("fetch", (event) => {
                 const offline = await caches.match(OFFLINE_URL);
                 return (
                     offline ??
-                    new Response("Nexo ERP necesita conexión a internet.", {
+                    new Response("ProNexoHub necesita conexión a internet.", {
                         status: 503,
                         headers: { "Content-Type": "text/plain; charset=utf-8" },
                     })

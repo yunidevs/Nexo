@@ -20,7 +20,7 @@ export function HeroMovil() {
                 <div className="relative">
                     <p className="flex items-center gap-2.5 text-[10px] font-medium uppercase tracking-[0.2em] text-[#D9E8A5]">
                         <span className="h-px w-6 bg-[#D9E8A5]/50" />
-                        Nexo Marketplace
+                        ProNexoHub Marketplace
                     </p>
 
                     <h1 className="mt-3 font-serif text-[2rem] leading-[1.08] tracking-[-0.015em]">
@@ -34,7 +34,7 @@ export function HeroMovil() {
 
                     <div className="mt-6 flex flex-col gap-2.5">
                         <Link
-                            href="/marketplace/productos"
+                            href="/marketplace"
                             className="group inline-flex items-center justify-center gap-2 rounded-[10px] bg-[#D9E8A5] px-5 py-3.5 text-[13.5px] font-semibold text-[#25382A] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_16px_32px_-16px_rgba(217,232,165,.7)]"
                         >
                             Explorar productos

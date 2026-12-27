@@ -11,10 +11,10 @@ import { SeccionesMoviles } from "@/app/components/landing/secciones-movil";
 
 export const metadata: Metadata = {
     title: {
-        absolute: "Nexo ERP — Ecosistema empresarial y comercial",
+        absolute: "ProNexoHub — Ecosistema empresarial y comercial",
     },
     description:
-        "Nexo ERP integra la gestión de tu empresa con un marketplace de productos y proveedores: inventario, ventas, clientes y nuevas oportunidades comerciales desde una sola plataforma.",
+        "ProNexoHub integra la gestión de tu empresa con un marketplace de productos y proveedores: inventario, ventas, clientes y nuevas oportunidades comerciales desde una sola plataforma.",
 };
 
 const SITIO =
@@ -26,14 +26,14 @@ const JSON_LD = {
         {
             "@type": "Organization",
             "@id": `${SITIO}/#organizacion`,
-            name: "Nexo ERP",
+            name: "ProNexoHub",
             url: SITIO,
             logo: `${SITIO}/favicon.ico`,
         },
         {
             "@type": "WebSite",
             "@id": `${SITIO}/#sitio`,
-            name: "Nexo ERP",
+            name: "ProNexoHub",
             url: SITIO,
             publisher: { "@id": `${SITIO}/#organizacion` },
         },
@@ -159,7 +159,7 @@ export default function Home() {
                             <div>
                                 <p className="flex items-center gap-3 text-[10px] font-medium tracking-[0.2em] text-[#697A52] uppercase">
                                     <span className="h-px w-6 bg-[#25382A]/30" />
-                                    Nexo Marketplace
+                                    ProNexoHub Marketplace
                                 </p>
                                 <h2
                                     id="titulo-marketplace"
@@ -174,7 +174,7 @@ export default function Home() {
                                     Conecta compradores y proveedores.
                                 </p>
                                 <Link
-                                    href="/marketplace/productos"
+                                    href="/marketplace"
                                     className="group inline-flex items-center gap-1.5 whitespace-nowrap text-[12px] font-semibold text-[#25382A]"
                                 >
                                     Explorar todos los productos

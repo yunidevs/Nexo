@@ -114,7 +114,7 @@ export function DashboardPreview() {
                             />
                         </span>
                         <span className="text-[11px] font-bold tracking-[-0.01em] text-[#EDF0E7]">
-                            NEXO ERP
+                            PRONEXOHUB
                         </span>
                     </div>
 

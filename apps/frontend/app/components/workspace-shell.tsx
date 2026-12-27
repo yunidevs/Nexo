@@ -385,7 +385,7 @@ export function WorkspaceShell({
             )
             .sort((a, b) => b.length - a.length)[0];
         const titulo = coincidencia ? tituloPorRuta[coincidencia] : null;
-        document.title = titulo ? `${titulo} | Nexo ERP` : "Nexo ERP";
+        document.title = titulo ? `${titulo} | ProNexoHub` : "ProNexoHub";
     }, [pathname]);
 
     useEffect(() => {
@@ -598,7 +598,7 @@ export function WorkspaceShell({
                             contraido ? "lg:hidden" : ""
                         }`}
                         onClick={() => setMenuMovilAbierto(false)}
-                        aria-label="Nexo ERP, ir al resumen"
+                        aria-label="ProNexoHub, ir al resumen"
                     >
                         <span className="grid size-8 shrink-0 place-items-center rounded-[10px] bg-indigo-500 text-on-accent">
                             <LayoutDashboard
@@ -607,7 +607,7 @@ export function WorkspaceShell({
                             />
                         </span>
                         <span className="text-[15px] font-bold tracking-[-0.03em] text-foreground">
-                            NEXOERP<span className="text-indigo-400">.</span>
+                            PRONEXOHUB<span className="text-indigo-400">.</span>
                         </span>
                     </Link>
                     <button
@@ -641,10 +641,10 @@ export function WorkspaceShell({
                     <Link
                         href="/dashboard"
                         className="hidden h-14 items-center justify-center border-b border-white/[0.07] text-[11px] font-bold text-foreground lg:flex"
-                        title="Nexo ERP"
-                        aria-label="Nexo ERP, ir al resumen"
+                        title="ProNexoHub"
+                        aria-label="ProNexoHub, ir al resumen"
                     >
-                        N<span className="text-indigo-400">.</span>
+                        PH<span className="text-indigo-400">.</span>
                     </Link>
                 )}
 
@@ -679,7 +679,7 @@ export function WorkspaceShell({
                                     : "Cargando cuenta"}
                             </p>
                             <p className="truncate text-[10px] text-slate-500">
-                                {perfilActual?.empresa ?? "Nexo ERP"}
+                                {perfilActual?.empresa ?? "ProNexoHub"}
                             </p>
                         </div>
                     </div>
@@ -710,7 +710,7 @@ export function WorkspaceShell({
                                 {tituloPorRuta[pathname] ?? "Espacio de trabajo"}
                             </p>
                             <p className="hidden text-[11px] text-slate-500 sm:block">
-                                {perfilActual?.empresa ?? "Nexo ERP"}
+                                {perfilActual?.empresa ?? "ProNexoHub"}
                             </p>
                         </div>
                     </div>

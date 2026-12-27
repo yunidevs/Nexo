@@ -31,15 +31,15 @@ export function Navegacion() {
                 <Link
                     href="/"
                     className="group flex shrink-0 items-center gap-2.5"
-                    aria-label="Nexo, inicio"
+                    aria-label="ProNexoHub, inicio"
                 >
                     <MarcaNexo className="size-8 text-[#25382A] transition-transform duration-500 group-hover:rotate-[-4deg]" />
                     <span className="flex items-baseline gap-1.5">
                         <span className="text-[15px] font-bold tracking-[-0.035em] text-[#25382A]">
-                            NEXO
+                            ProNexo
                         </span>
                         <span className="text-[15px] font-medium tracking-[-0.02em] text-[#697A52]">
-                            ERP
+                            Hub
                         </span>
                     </span>
                     <span className="hidden h-4 w-px bg-[#25382A]/15 lg:block" />
@@ -115,7 +115,7 @@ export function Navegacion() {
                             </Link>
                         ))}
                         <Link
-                            href="/marketplace/productos"
+                            href="/marketplace"
                             onClick={cerrar}
                             className="border-b border-[#25382A]/8 py-3.5 font-serif text-[1.35rem] text-[#25382A]"
                         >
