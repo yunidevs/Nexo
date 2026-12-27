@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { PackageSearch } from "lucide-react";
-import { NavMovil } from "@/app/components/landing/nav-movil";
 
 export default function SeguimientoPedidoPage() {
     const router = useRouter();
@@ -96,7 +95,6 @@ export default function SeguimientoPedidoPage() {
                 </p>
             </div>
         </main>
-        <NavMovil />
         </>
     );
 }

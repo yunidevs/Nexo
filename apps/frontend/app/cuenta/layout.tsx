@@ -3,7 +3,6 @@ import { EncabezadoMarketplace } from "@/app/components/marketplace/encabezado";
 import { PieMarketplace } from "@/app/components/marketplace/pie-marketplace";
 import { ProveedorCarrito } from "@/app/components/marketplace/carrito";
 import { RenovadorSesionCliente } from "@/app/cuenta/renovador-sesion";
-import { NavMovil } from "@/app/components/landing/nav-movil";
 
 export const metadata: Metadata = {
     title: "Mi cuenta",
@@ -35,7 +34,6 @@ export default function CuentaLayout({
                 </div>
                 <PieMarketplace />
             </ProveedorCarrito>
-            <NavMovil />
         </div>
     );
 }

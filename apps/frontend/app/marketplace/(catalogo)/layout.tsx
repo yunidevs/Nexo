@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { EncabezadoMarketplace } from "@/app/components/marketplace/encabezado";
 import { PieMarketplace } from "@/app/components/marketplace/pie-marketplace";
 import { ProveedorCarrito } from "@/app/components/marketplace/carrito";
-import { NavMovil } from "@/app/components/landing/nav-movil";
 
 export const metadata: Metadata = {
     title: {
@@ -36,7 +35,6 @@ export default function MarketplaceLayout({
                 </div>
                 <PieMarketplace />
             </ProveedorCarrito>
-            <NavMovil />
         </div>
     );
 }

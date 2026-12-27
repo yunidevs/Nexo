@@ -5,7 +5,6 @@ import { ArrowRight } from "lucide-react";
 import { DashboardPreview } from "@/app/components/dashboard-preview";
 import { HeroMovil } from "@/app/components/landing/hero-movil";
 import { Navegacion } from "@/app/components/landing/navegacion";
-import { NavMovil } from "@/app/components/landing/nav-movil";
 import { ProductosMarketplace } from "@/app/components/landing/productos-marketplace";
 import { SeccionesMoviles } from "@/app/components/landing/secciones-movil";
 
@@ -193,7 +192,6 @@ export default function Home() {
                 <SeccionesMoviles />
             </div>
 
-            <NavMovil />
         </main>
     );
 }
